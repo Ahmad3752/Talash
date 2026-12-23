@@ -28,6 +28,7 @@ coverage.xml
 
 # Mypy
 .mypy_cache/
+.ruff_cache/
 
 # Jupyter
 .ipynb_checkpoints/

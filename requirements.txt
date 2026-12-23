@@ -1,7 +1,11 @@
+# Direct dependencies. constraints.txt pins everything they pull in.
+-c constraints.txt
+
 # Web framework
-fastapi==0.104.1
+fastapi==0.142.2
+starlette==1.3.1
 uvicorn==0.24.0
-python-multipart==0.0.6
+python-multipart==0.0.37
 
 # Database / cache
 SQLAlchemy==2.0.23
@@ -10,9 +14,9 @@ redis==7.4.0
 
 # LLM / workflow
 litellm==1.83.14
-langchain-core
-langchain-openai
-langgraph
+langchain-core==1.9.6
+langchain-openai==1.1.10
+langgraph==1.3.1
 
 # PDF and data processing
 PyMuPDF==1.23.5
@@ -23,4 +27,3 @@ pandas==2.2.3
 aiohttp==3.13.4
 python-dotenv==1.2.2
 pydantic==2.12.5
-requests==2.31.0

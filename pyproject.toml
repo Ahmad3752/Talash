@@ -1,0 +1,26 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["*.ipynb", "psycopg2_old"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC", "S110", "S112"]
+ignore = [
+    "E501",  # long prompt and report strings
+    "E701",  # the score tables use one-line branches
+    "E702",
+    "E741",
+    "W291",  # inside prompts, where whitespace is part of the text
+    "W293",
+    "UP042",  # StrEnum would change how the stored enum values print
+    "UP006",  # typing.List and Optional in the schemas and models are fine as they are
+    "UP007",
+    "UP035",
+    "UP045",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Header"]
