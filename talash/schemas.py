@@ -1,4 +1,4 @@
-"""Response bodies. These are the public API contract: only add to them."""
+"""Request and response bodies. These are the public API contract: only add to them."""
 
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -303,3 +303,14 @@ class FetchEmailResponse(BaseModel):
 class SendEmailResponse(BaseModel):
     success: bool
     error: Optional[str] = None
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int = Field(description="Seconds until the token stops working")

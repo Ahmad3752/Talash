@@ -15,11 +15,12 @@ os.environ.update({
     "SMTP_SERVER": "smtp.invalid",
     "EMAIL_USER": "sender@example.com",
     "EMAIL_PASSWORD": "test-password",
+    "AUTH_SECRET": "only-for-tests-" + "x" * 32,
 })
 for _name in (
     "SUPABASE_DATABASE_URL", "OPENROUTER_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "CV_CACHE_RESET_TOKEN",
     "REDIS_CV_TTL_SECONDS", "SMTP_PORT", "SMTP_TIMEOUT_SECONDS", "SENDER_EMAIL", "SENDER_NAME", "LOG_LEVEL",
-    "LLM_TIMEOUT_SECONDS",
+    "LLM_TIMEOUT_SECONDS", "SESSION_HOURS",
     *(f"LITELLM_{provider}_API_KEY{i}" for provider in ("GROQ", "GEMINI") for i in range(1, 6)),
 ):
     os.environ[_name] = ""
@@ -28,7 +29,11 @@ import fitz  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from talash import db_connect, redis_cache, settings  # noqa: E402
+from talash import auth, db_connect, redis_cache, settings  # noqa: E402
+
+TEST_USERNAME = "staff"
+TEST_PASSWORD = "only-for-tests"
+os.environ.update(ADMIN_USERNAME=TEST_USERNAME, ADMIN_PASSWORD_HASH=auth.hash_password(TEST_PASSWORD))
 
 _LOCAL_HOSTS = {None, "", "localhost", "127.0.0.1", "::1", b"localhost", b"127.0.0.1"}
 
@@ -98,11 +103,19 @@ def fake_redis(monkeypatch):
 
 
 @pytest.fixture
-def client(database, fake_redis):
+def anonymous(database, fake_redis):
+    """A client that is not signed in."""
     from talash.main import app
 
+    auth.login_guard.reset()
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def client(anonymous):
+    anonymous.headers["Authorization"] = f"Bearer {auth.create_token(settings.get_settings())}"
+    return anonymous
 
 
 @pytest.fixture

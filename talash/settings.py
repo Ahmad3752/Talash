@@ -44,6 +44,10 @@ class Settings:
 
     frontend_urls: tuple[str, ...]
     cv_cache_reset_token: str | None
+    admin_username: str | None
+    admin_password_hash: str | None
+    auth_secret: str | None
+    session_hours: int
     max_upload_mb: int
     max_upload_pages: int
     log_level: str
@@ -65,6 +69,10 @@ class Settings:
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
 
+    @property
+    def session_seconds(self) -> int:
+        return self.session_hours * 3600
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -84,6 +92,10 @@ def get_settings() -> Settings:
         redis_cv_ttl_seconds=_int("REDIS_CV_TTL_SECONDS", 0),
         frontend_urls=tuple(url.strip() for url in frontend_urls.split(",") if url.strip()),
         cv_cache_reset_token=_first("CV_CACHE_RESET_TOKEN"),
+        admin_username=_first("ADMIN_USERNAME"),
+        admin_password_hash=_first("ADMIN_PASSWORD_HASH"),
+        auth_secret=_first("AUTH_SECRET"),
+        session_hours=_int("SESSION_HOURS", 12),
         max_upload_mb=_int("MAX_UPLOAD_MB", 50),
         max_upload_pages=_int("MAX_UPLOAD_PAGES", 500),
         log_level=(_first("LOG_LEVEL") or "INFO").upper(),

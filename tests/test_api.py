@@ -41,7 +41,7 @@ def test_public_routes_and_methods_are_unchanged(client):
     candidate = "/candidates/{candidate_id}"
     assert {(path, method) for path, methods in paths.items() for method in methods} == {
         ("/", "get"), ("/health", "get"), ("/upload", "post"), ("/live-updates", "get"),
-        ("/admin/cache/cv-hashes/reset", "post"), ("/candidates", "get"), (candidate, "get"),
+        ("/admin/cache/cv-hashes/reset", "post"), ("/auth/login", "post"), ("/candidates", "get"), (candidate, "get"),
         *((f"{candidate}/{part}", "get") for part in (
             "education", "experience", "skills", "publications", "fetch-email", "scores/education",
             "scores/research", "scores/experience", "scores/skills", "scores/summary")),

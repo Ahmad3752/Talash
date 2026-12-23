@@ -58,6 +58,7 @@ psycopg2-binary==2.9.12
 pydantic==2.12.5
 pydantic_core==2.41.5
 Pygments==2.21.1
+PyJWT==2.15.1
 PyMuPDF==1.23.5
 PyMuPDFb==1.23.5
 python-dateutil==4.0.0

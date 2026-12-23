@@ -1,18 +1,13 @@
 import { NavLink } from 'react-router-dom';
-import { Users, Upload, Trophy } from 'lucide-react';
+import { LogOut, Users, Upload, Trophy } from 'lucide-react';
+import { endSession } from '../auth/session';
 
-const AppSidebar = () => {
+const AppSidebar = ({ username }) => {
   const navItems = [
     { icon: Upload,  label: 'Ingest Data', path: '/' },
     { icon: Users,   label: 'Candidates', path: '/candidates' },
     { icon: Trophy,  label: 'Rankings',   path: '/rankings' },
   ];
-
-  // TODO: Replace with actual auth context when authentication is implemented
-  const currentUser = {
-    name: 'Admin User',
-    role: 'SYSTEM_ADMIN',
-  };
 
   return (
     <aside 
@@ -67,17 +62,19 @@ const AppSidebar = () => {
             border: '1px solid var(--bg-border)',
           }}
         >
-          <div 
-            className="w-10 h-10 rounded-full border"
-            style={{
-              backgroundColor: 'var(--bg-border)',
-              borderColor: `color-mix(in srgb, var(--accent) 30%, transparent)`,
-            }}
-          />
-          <div className="overflow-hidden">
-            <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{currentUser.name}</div>
-            <div className="text-[10px] font-mono" style={{ color: 'var(--accent)' }}>{currentUser.role}</div>
+          <div className="flex-1 truncate text-sm font-bold" style={{ color: 'var(--text-primary)' }} title={username}>
+            {username}
           </div>
+          <button
+            type="button"
+            onClick={endSession}
+            aria-label="Sign out"
+            title="Sign out"
+            className="p-2 rounded-lg"
+            style={{ color: 'var(--accent)' }}
+          >
+            <LogOut className="w-5 h-5" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </aside>

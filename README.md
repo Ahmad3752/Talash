@@ -87,6 +87,12 @@ DATABASE_URL=postgresql://talash:talash123@localhost:5432/talash_db
 REDIS_URL=redis://localhost:6379/0
 ```
 
+Create the staff login and add the three lines it prints to `.env`:
+
+```bash
+python -m talash.create_login your-username
+```
+
 The tables are created when the backend starts. The API documentation is at `/docs`.
 
 To process files without the web page: `python -m talash.runner path/to/cv.pdf` (or a folder).
@@ -98,6 +104,8 @@ To process files without the web page: `python -m talash.runner path/to/cv.pdf` 
 | Variable | Needed for |
 |---|---|
 | `DATABASE_URL` | Everything. The app does not start without it. |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, `AUTH_SECRET` | Signing in. While one is missing, candidate data cannot be opened. |
+| `SESSION_HOURS` | How long a sign-in lasts, 12 by default. |
 | `OPENROUTER_KEY` | Reading CVs (GPT-4o mini) and rating institutions outside the QS list. |
 | `LITELLM_GROQ_API_KEY1`…`5`, `LITELLM_GEMINI_API_KEY1`…`5` | Skill and topic analysis: Groq first, then Gemini, then OpenRouter. |
 | `REDIS_URL` | Skipping CVs that are already scored. Uploads still work without Redis. |
@@ -112,6 +120,7 @@ The frontend reads `VITE_API_URL`, the address of the backend, when it is built.
 
 | Method and path | Purpose |
 |---|---|
+| `POST /auth/login` | Exchange the username and password for a token. |
 | `POST /upload` | Upload a PDF. Returns an `upload_id` and the CVs found in it. |
 | `GET /live-updates?upload_id=…` | Progress of one upload. |
 | `GET /candidates` | All candidates with their summary. |
@@ -123,9 +132,13 @@ The frontend reads `VITE_API_URL`, the address of the backend, when it is built.
 | `POST /admin/cache/cv-hashes/reset` | Forget which CVs are scored. Needs the `X-Admin-Token` header. |
 | `GET /health` | State of the database and Redis. |
 
-**The API has no login.** Anyone who can reach it can read every candidate's personal data,
-upload files and send emails. Do not expose it to the internet with real CVs until access is
-restricted.
+Everything except `/`, `/health`, the sign-in and the cache reset needs the header
+`Authorization: Bearer <token>`, and answers 401 without it.
+
+- There is one staff account. Its password is stored only as a scrypt hash.
+- A token works until it expires. Signing out makes the browser forget it. To end every open
+  session at once, run `python -m talash.create_login` again and replace the three settings.
+- After 10 wrong passwords in a minute, sign-in is paused for everyone until the minute has passed.
 
 ## Code
 
@@ -134,6 +147,7 @@ talash/
   main.py                  the FastAPI app
   routers/, schemas.py     endpoints and response shapes
   settings.py              every environment variable
+  auth.py, create_login.py the staff login and the command that sets it up
   queue_manager.py         background processing of uploads
   runner.py                the pipeline for one CV, and the command line
   cv_parsing.py            PDF text and CV boundaries
@@ -172,7 +186,8 @@ candidates: if a change alters one, the test fails. When the change is intended,
 
 The backend runs from the `Dockerfile` and the frontend as a static site, both described in
 `render.yaml`. On a push to `main`, GitHub Actions runs the checks above and calls the backend's
-Render deploy hook (the `RENDER_DEPLOY_HOOK` secret) only if they pass.
+Render deploy hook (the `RENDER_DEPLOY_HOOK` secret) only if they pass. Set the three sign-in variables in
+Render before the first deploy that includes the login.
 
 `requirements.txt` holds the direct dependencies and `constraints.txt` the exact version of
 everything they bring in. When you change one, update both.

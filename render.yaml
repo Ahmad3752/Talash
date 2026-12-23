@@ -12,6 +12,12 @@ services:
         sync: false
       - key: FRONTEND_URL
         value: https://talash-frontend.onrender.com
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
       - key: OPENROUTER_KEY
         sync: false
       - key: LITELLM_GROQ_API_KEY1
