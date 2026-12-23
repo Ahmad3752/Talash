@@ -1,6 +1,9 @@
 # TALASH: Comprehensive Technical Documentation
 ## Talent Acquisition & Learning Automation for Smart Hiring
 
+> **Course report, kept for reference.** It describes the project as it was planned and first built, so some
+> endpoints and components here no longer exist. See [README.md](README.md) for how Talash works today.
+
 **Project Type:** Full-Stack Web Application (LLM-Powered CV Processing & Candidate Evaluation)  
 **Course:** CS417 - Large Language Models  
 **Semester:** Fall 2024  
