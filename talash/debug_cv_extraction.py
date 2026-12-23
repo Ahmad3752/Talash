@@ -4,8 +4,11 @@ Debug script to diagnose CV extraction and storage issues.
 """
 import os
 import sys
+
 import fitz
-from .runner import detect_cv_boundaries, _cv_fingerprint
+
+from .cv_parsing import cv_id_for, detect_cv_boundaries
+
 
 def debug_pdf_parsing(pdf_path: str):
     """
@@ -16,13 +19,13 @@ def debug_pdf_parsing(pdf_path: str):
         return
     
     print(f"\n{'='*70}")
-    print(f"DEBUG: Testing PDF Parsing")
+    print("DEBUG: Testing PDF Parsing")
     print(f"{'='*70}")
     print(f"\n📄 PDF Path: {pdf_path}")
     print(f"📊 File Size: {os.path.getsize(pdf_path) / 1024:.1f} KB")
     
     # Step 1: Open PDF and extract pages
-    print(f"\n--- STEP 1: Extracting pages from PDF ---")
+    print("\n--- STEP 1: Extracting pages from PDF ---")
     doc = fitz.open(pdf_path)
     pages = [page.get_text() for page in doc]
     doc.close()
@@ -34,13 +37,12 @@ def debug_pdf_parsing(pdf_path: str):
         print(f"  Page {i}: {chars} chars, {lines} lines")
     
     # Step 2: Detect CV boundaries
-    print(f"\n--- STEP 2: Detecting CV boundaries ---")
+    print("\n--- STEP 2: Detecting CV boundaries ---")
     cvs = detect_cv_boundaries(pages)
     print(f"✓ Total CVs detected: {len(cvs)}")
     
     for i, cv_text in enumerate(cvs, 1):
-        fingerprint = _cv_fingerprint(cv_text)
-        cv_id = f"cv_{fingerprint}"
+        cv_id = cv_id_for(cv_text)
         lines = len(cv_text.strip().split('\n'))
         chars = len(cv_text.strip())
         first_lines = cv_text.strip().split('\n')[:5]
@@ -49,12 +51,12 @@ def debug_pdf_parsing(pdf_path: str):
         print(f"    ID:    {cv_id}")
         print(f"    Chars: {chars}")
         print(f"    Lines: {lines}")
-        print(f"    First 5 lines:")
+        print("    First 5 lines:")
         for line in first_lines:
             print(f"      > {line[:70]}")
     
     # Step 3: Check database for existing CVs
-    print(f"\n--- STEP 3: Checking database for existing CVs ---")
+    print("\n--- STEP 3: Checking database for existing CVs ---")
     try:
         from .db_connect import get_session
         from .db_models import Candidate
@@ -74,7 +76,7 @@ def debug_pdf_parsing(pdf_path: str):
         
         duplicates = {k: v for k, v in duplicate_count.items() if v > 1}
         if duplicates:
-            print(f"\n⚠️  DUPLICATES FOUND:")
+            print("\n⚠️  DUPLICATES FOUND:")
             for cid, count in duplicates.items():
                 print(f"  - {cid}: appears {count} times")
         

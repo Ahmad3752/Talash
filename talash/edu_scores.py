@@ -1,35 +1,24 @@
-# edu_scores.py
-from datetime import datetime
-from .db_models import Candidate, Education
+"""Module 3.1: education score out of 100."""
+
+import json
+from datetime import date
+from functools import lru_cache
+
+from .db_models import EducationScore
+from .llm_client import openrouter_model
 from .qs_ranker import InstitutionQualityScorer
-from langchain_core.messages import SystemMessage, HumanMessage
-from .db_connect import get_session
+from .score_storage import replace_scores
 
-CURRENT_YEAR = datetime.now().year
-# Create LLM
-from dotenv import load_dotenv
-import os
-import fitz
-from langchain_openai import ChatOpenAI
 
-load_dotenv()
-openrouter_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("OPENROUTER_KEY")
-llm = ChatOpenAI(
-    model="openai/gpt-4o-mini",
-    api_key=openrouter_key or "missing-openrouter-key",
-    base_url="https://openrouter.ai/api/v1",
-    temperature=0.7
-)
+def _ask_llm(system_prompt: str, user_prompt: str) -> str:
+    return openrouter_model().invoke([("system", system_prompt), ("human", user_prompt)]).content
 
-def my_llm(system_prompt: str, user_prompt: str) -> str:
-    messages = [
-        SystemMessage(content=system_prompt),
-        HumanMessage(content=user_prompt)
-    ]
-    response = llm.invoke(messages)
-    return response.content
 
-scorer = InstitutionQualityScorer(llm_caller=my_llm)
+@lru_cache
+def get_scorer() -> InstitutionQualityScorer:
+    return InstitutionQualityScorer(llm_caller=_ask_llm)
+
+
 def score_degree_level(education: list) -> dict:
     """
     Finds the highest degree_level the candidate holds.
@@ -115,8 +104,7 @@ def score_overall_gpa(education: list) -> dict:
 
 def score_institution_quality(education: list) -> dict:
     """
-    Evaluates the highest-level institution using your qs_ranker scorer.
-    Falls back to next degree if top one fails.
+    Scores the institution of the highest degree.
     """
     # Priority: doctorate first, then postgrad, then undergrad
     priority = ["doctorate", "postgrad", "undergrad"]
@@ -136,25 +124,14 @@ def score_institution_quality(education: list) -> dict:
     target = sorted_edu[0]
     institution_name = target.get("institution") or "Unknown"
 
-    try:
-        result = scorer.score_full(institution_name)
-        score = min(result.score, 20)   # cap at 20
-        tier = result.tier
-        method = result.method
-        reason = f"{result.reason} | Institution: {institution_name}"
-    except Exception as ex:
-        # Hard fallback if scorer itself fails
-        score = 3
-        tier = 3
-        method = "fallback"
-        reason = f"Scorer error ({ex}) — defaulted to Tier 3 | {institution_name}"
+    result = get_scorer().score_full(institution_name)
 
     return {
-        "score": score,
+        "score": min(result.score, 20),
         "max": 20,
-        "reason": reason,
-        "tier": tier,
-        "method": method,
+        "reason": f"{result.reason} | Institution: {institution_name}",
+        "tier": result.tier,
+        "method": result.method,
         "institution": institution_name
     }
 
@@ -230,7 +207,7 @@ def score_consistency(education: list) -> dict:
         field_reason = "Single field — full alignment"
     else:
         keywords = [extract_field_keyword(e["field"]) for e in higher_edu]
-        most_common = max(set(keywords), key=keywords.count)
+        most_common = max(keywords, key=keywords.count)
         match_count = keywords.count(most_common)
         total = len(keywords)
 
@@ -344,7 +321,7 @@ def score_continuity(education: list, experience: list) -> dict:
     for ex in experience:
         try:
             s = int(ex["start_date"][:4]) if ex.get("start_date") else None
-            e_yr = int(ex["end_date"][:4]) if ex.get("end_date") else CURRENT_YEAR
+            e_yr = int(ex["end_date"][:4]) if ex.get("end_date") else date.today().year
             if s:
                 exp_years.update(range(s, e_yr + 1))
         except (ValueError, TypeError):
@@ -454,268 +431,19 @@ def score_education(candidate_data: dict) -> dict:
         "label":       label
     }
 
-def pretty_print_result(result: dict):
-    c = result["components"]
-    w = 56  # width
 
-    print("═" * w)
-    print(f"  EDUCATION SCORE REPORT — {result['name']}")
-    print("═" * w)
-
-    rows = [
-        ("Degree Level",        c["degree_level"],        ""),
-        ("Overall GPA",         c["overall_gpa"],         f"Weighted avg: {c['overall_gpa'].get('weighted_avg', 0):.1f}%"),
-        ("Institution Quality", c["institution_quality"], f"Tier {c['institution_quality'].get('tier','?')} | {c['institution_quality'].get('method','?')}"),
-        ("Consistency",         c["consistency"],         f"GPA: {c['consistency']['gpa_trend_score']} | Field: {c['consistency']['field_alignment_score']}"),
-        ("Continuity",          c["continuity"],          f"{len(c['continuity']['gaps_found'])} gap(s) found"),
-    ]
-
-    for label, comp, extra in rows:
-        score_str = f"{comp['score']} / {comp['max']}"
-        print(f"  {label:<22} {score_str:<8}  {extra}")
-
-    print("─" * w)
-    print(f"  {'Base Total':<22} {result['base_total']} / 95")
-    print(f"  {'Bonus (Completeness)':<22} {result['bonus']} / 5")
-    print("─" * w)
-
-    stars = "★ " if result["label"] in ("EXCELLENT", "GOOD") else ""
-    print(f"  {'FINAL TOTAL':<22} {result['final_total']} / 100   {stars}{result['label']}")
-    print("═" * w)
-
-    # Gap details if any
-    gaps = c["continuity"]["gaps_found"]
-    if gaps:
-        print("\n  Gap Details:")
-        for g in gaps:
-            print(f"    • {g}")
-
-    # Reasons
-    print("\n  Component Reasons:")
-    for key, comp in c.items():
-        print(f"    [{key}] {comp['reason']}")
-
-
-
-
-"""
-edu_score_helpers.py
-Save and load education scores for Module 3.1
-"""
-
-import json
-from datetime import datetime
-from .db_models import EducationScore, Candidate
-
-def save_education_score(candidate_id: int, result: dict) -> bool:
-    """
-    Save education module (3.1) score to database.
-    
-    Args:
-        candidate_id (int): Candidate database ID
-        result (dict): Result dict from education analysis with structure:
-            {
-                "name": str,
-                "components": {...},
-                "base_total": float,
-                "bonus": float,
-                "final_total": float,
-                "label": str,
-                ...
-            }
-    
-    Returns:
-        bool: True if saved successfully, False otherwise
-    """
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    
-    try:
-        # Verify candidate exists
-        candidate = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not candidate:
-            print(f"❌ Candidate with ID {candidate_id} not found")
-            return False
-        
-        # Extract component scores
-        components = result.get("components", {})
-        
-        degree_level = components.get("degree_level", {})
-        overall_gpa = components.get("overall_gpa", {})
-        institution_quality = components.get("institution_quality", {})
-        consistency = components.get("consistency", {})
-        continuity = components.get("continuity", {})
-        
-        # Create new score record
-        edu_score = EducationScore(
-            candidate_id=candidate_id,
-            
-            # Component scores
-            degree_level_score=float(degree_level.get("score", 0)),
-            overall_gpa_score=float(overall_gpa.get("score", 0)),
-            institution_quality_score=float(institution_quality.get("score", 0)),
-            consistency_score=float(consistency.get("score", 0)),
-            continuity_score=float(continuity.get("score", 0)),
-            data_completeness_bonus=float(result.get("bonus", 0)),
-            
-            # Final scores
-            raw_score=float(result.get("final_total", 0)),
-            grade=result.get("label", "UNKNOWN"),
-            
-            # Store all reasons as JSON for audit trail
-            reasons=json.dumps({
-                "degree_level_reason": degree_level.get("reason", ""),
-                "overall_gpa_reason": overall_gpa.get("reason", ""),
-                "institution_quality_reason": institution_quality.get("reason", ""),
-                "consistency_reason": consistency.get("reason", ""),
-                "continuity_reason": continuity.get("reason", ""),
-                "data_completeness_reason": result.get("bonus_reason", ""),
-            })
-        )
-        
-        # Delete previous education score if exists (keep only latest)
-        session.query(EducationScore).filter_by(candidate_id=candidate_id).delete()
-        
-        # Save new record
-        session.add(edu_score)
-        session.commit()
-        
-        print(f"✅ Saved education score for {candidate.name} (ID: {candidate_id})")
-        print(f"   Grade: {edu_score.grade} | Score: {edu_score.raw_score}/100")
-        return True
-        
-    except Exception as e:
-        session.rollback()
-        print(f"❌ Error saving education score: {e}")
-        return False
-    finally:
-        session.close()
-
-
-from typing import Optional
-
-def load_education_score(candidate_id: int) -> Optional[dict]:
-    """
-    Load education score from database.
-    
-    Args:
-        candidate_id (int): Candidate database ID
-    
-    Returns:
-        dict: Score data, or None if not found
-    """
-    session = get_session()
-    
-    try:
-        score = session.query(EducationScore).filter_by(candidate_id=candidate_id).first()
-        
-        if not score:
-            print(f"⚠️  No education score found for candidate {candidate_id}")
-            return None
-        
-        # Parse reasons back from JSON
-        reasons = {}
-        if score.reasons:
-            reasons = json.loads(score.reasons)
-        
-        result = {
-            "id": score.id,
-            "candidate_id": score.candidate_id,
-            "created_at": score.created_at.isoformat() if score.created_at else None,
-            
-            "components": {
-                "degree_level": {
-                    "score": score.degree_level_score,
-                    "max": 25,
-                    "reason": reasons.get("degree_level_reason", "")
-                },
-                "overall_gpa": {
-                    "score": score.overall_gpa_score,
-                    "max": 30,
-                    "reason": reasons.get("overall_gpa_reason", "")
-                },
-                "institution_quality": {
-                    "score": score.institution_quality_score,
-                    "max": 20,
-                    "reason": reasons.get("institution_quality_reason", "")
-                },
-                "consistency": {
-                    "score": score.consistency_score,
-                    "max": 10,
-                    "reason": reasons.get("consistency_reason", "")
-                },
-                "continuity": {
-                    "score": score.continuity_score,
-                    "max": 10,
-                    "reason": reasons.get("continuity_reason", "")
-                },
-            },
-            
-            "base_total": sum([
-                score.degree_level_score,
-                score.overall_gpa_score,
-                score.institution_quality_score,
-                score.consistency_score,
-                score.continuity_score
-            ]),
-            "bonus": score.data_completeness_bonus,
-            "final_total": score.raw_score,
-            "label": score.grade,
-        }
-        
-        return result
-        
-    except Exception as e:
-        print(f"❌ Error loading education score: {e}")
-        return None
-    finally:
-        session.close()
-
-
-def pretty_print_education_score(score_data: dict):
-    """
-    Pretty print education score (same format as your original output)
-    
-    Args:
-        score_data (dict): Score data from load_education_score()
-    """
-    if not score_data:
-        print("No score data to display")
-        return
-    
-    c = score_data["components"]
-    w = 56
-    
-    print("═" * w)
-    print(f"  EDUCATION SCORE REPORT (from DB)")
-    print("═" * w)
-    
-    rows = [
-        ("Degree Level",        c["degree_level"],        ""),
-        ("Overall GPA",         c["overall_gpa"],         ""),
-        ("Institution Quality", c["institution_quality"], ""),
-        ("Consistency",         c["consistency"],         ""),
-        ("Continuity",          c["continuity"],          ""),
-    ]
-    
-    for label, comp, extra in rows:
-        score_str = f"{comp['score']:.1f} / {comp['max']}"
-        print(f"  {label:<22} {score_str:<8}  {extra}")
-    
-    print("─" * w)
-    print(f"  {'Base Total':<22} {score_data['base_total']:.1f} / 95")
-    print(f"  {'Bonus (Completeness)':<22} {score_data['bonus']:.1f} / 5")
-    print("─" * w)
-    print(f"  {'FINAL TOTAL':<22} {score_data['final_total']:.1f} / 100   {score_data['label']}")
-    print("═" * w)
-    
-    # Reasons
-    print("\n  Component Reasons:")
-    for key, comp in c.items():
-        if comp['reason']:
-            print(f"    [{key}] {comp['reason']}")
-    
-    if score_data.get("created_at"):
-        print(f"\n  Saved at: {score_data['created_at']}")
+def save_education_score(candidate_id: int, result: dict) -> None:
+    """Replace the candidate's stored education score with this result."""
+    components = result["components"]
+    replace_scores(candidate_id, EducationScore(
+        candidate_id=candidate_id,
+        degree_level_score=float(components["degree_level"]["score"]),
+        overall_gpa_score=float(components["overall_gpa"]["score"]),
+        institution_quality_score=float(components["institution_quality"]["score"]),
+        consistency_score=float(components["consistency"]["score"]),
+        continuity_score=float(components["continuity"]["score"]),
+        data_completeness_bonus=float(result["bonus"]),
+        raw_score=float(result["final_total"]),
+        grade=result["label"],
+        reasons=json.dumps({f"{name}_reason": part["reason"] for name, part in components.items()}),
+    ))

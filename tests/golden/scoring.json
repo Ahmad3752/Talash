@@ -1,0 +1,1510 @@
+{
+ "boundaries": [
+  [
+   811,
+   "f62eb6578e4d"
+  ],
+  [
+   382,
+   "3d86ca7c284c"
+  ],
+  [
+   399,
+   "abe285bb4818"
+  ]
+ ],
+ "clean_nulls": {
+  "a": null,
+  "b": [
+   "x",
+   {
+    "c": null
+   }
+  ],
+  "d": 0,
+  "e": null,
+  "f": "ok"
+ },
+ "coauthors": [
+  {
+   "_meta": {
+    "all_coauthor_freq": {
+     "A Third": 1,
+     "B Fourth": 1,
+     "C Fifth": 1,
+     "Lena Coder": 1,
+     "Omar Writer": 3
+    },
+    "candidate_name_used": "Jane Sample",
+    "parse_warnings": [
+     "[PUB 15] No authors parsed from: ''"
+    ],
+    "total_publications": 5
+   },
+   "applicable": true,
+   "avg_authors_per_paper": 2.75,
+   "collaboration_style": "mixed",
+   "collaboration_type": "moderate_network",
+   "international_flag": false,
+   "interpretation": "The candidate collaborates with a moderate-sized network of 5 unique co-authors. 1 collaborator(s) appear in multiple papers, suggesting some stability in research partnerships.",
+   "max_authors_in_one_paper": 5,
+   "network_diversity_score": 7.35,
+   "reason": "5 publication(s) analysed.",
+   "recurring_collaborators": 1,
+   "solo_papers": 1,
+   "top_collaborators": [
+    {
+     "count": 3,
+     "name": "Omar Writer",
+     "papers": [
+      "A Study of Sample Networks",
+      "Notes on Nothing",
+      "Fast Sample Search"
+     ]
+    },
+    {
+     "count": 1,
+     "name": "A Third",
+     "papers": [
+      "Fast Sample Search"
+     ]
+    },
+    {
+     "count": 1,
+     "name": "B Fourth",
+     "papers": [
+      "Fast Sample Search"
+     ]
+    },
+    {
+     "count": 1,
+     "name": "C Fifth",
+     "papers": [
+      "Fast Sample Search"
+     ]
+    },
+    {
+     "count": 1,
+     "name": "Lena Coder",
+     "papers": [
+      "A Study of Sample Networks"
+     ]
+    }
+   ],
+   "total_collaborations": 3,
+   "unique_coauthors": 5
+  },
+  {
+   "_meta": {},
+   "applicable": false,
+   "avg_authors_per_paper": 0.0,
+   "collaboration_style": null,
+   "collaboration_type": null,
+   "international_flag": false,
+   "interpretation": "No publications to analyse.",
+   "max_authors_in_one_paper": 0,
+   "network_diversity_score": 0.0,
+   "reason": "No publications found — collaboration analysis cannot be assessed.",
+   "recurring_collaborators": 0,
+   "solo_papers": 0,
+   "top_collaborators": [],
+   "total_collaborations": 0,
+   "unique_coauthors": 0
+  },
+  {
+   "_meta": {},
+   "applicable": false,
+   "avg_authors_per_paper": 0.0,
+   "collaboration_style": null,
+   "collaboration_type": null,
+   "international_flag": false,
+   "interpretation": "No candidate name provided.",
+   "max_authors_in_one_paper": 0,
+   "network_diversity_score": 0.0,
+   "reason": "Candidate name is missing — collaboration analysis cannot be assessed.",
+   "recurring_collaborators": 0,
+   "solo_papers": 0,
+   "top_collaborators": [],
+   "total_collaborations": 0,
+   "unique_coauthors": 0
+  }
+ ],
+ "education_declining": {
+  "base_total": 49,
+  "bonus": 3,
+  "candidate_id": "cv_x",
+  "components": {
+   "consistency": {
+    "field_alignment_score": 3,
+    "gpa_trend_score": 1,
+    "max": 10,
+    "reason": "GPA trend: GPA sharp decline (max drop 21.0% > 15%) | Field: Mostly same field (1/2 match 'civil')",
+    "score": 4
+   },
+   "continuity": {
+    "gaps_found": [
+     "9 yrs (2006→2015) [large] — unexplained"
+    ],
+    "max": 10,
+    "reason": "1 gap(s) found: 9 yrs (2006→2015) [large] — unexplained",
+    "score": 7
+   },
+   "data_completeness": {
+    "max": 5,
+    "reason": "Education records: present | GPA/percentage in top degree: present | Experience records: present | Email: MISSING | Phone: MISSING",
+    "score": 3
+   },
+   "degree_level": {
+    "max": 25,
+    "reason": "MBA from Imaginary Institute of Nowhere",
+    "score": 20
+   },
+   "institution_quality": {
+    "institution": "Imaginary Institute of Nowhere",
+    "max": 20,
+    "method": "llm_unavailable",
+    "reason": "No LLM caller provided  defaulted to Tier 3 | Institution: Imaginary Institute of Nowhere",
+    "score": 6,
+    "tier": 3
+   },
+   "overall_gpa": {
+    "max": 30,
+    "reason": "Weighted avg: 68.0% | BE Civil=82.0% (w=1) | MBA=61.0% (w=2)",
+    "score": 12,
+    "weighted_avg": 68.0
+   }
+  },
+  "final_total": 52,
+  "label": "WEAK",
+  "name": "Jane Sample"
+ },
+ "education_empty": {
+  "base_total": 18,
+  "bonus": 0,
+  "candidate_id": "cv_x",
+  "components": {
+   "consistency": {
+    "field_alignment_score": 5,
+    "gpa_trend_score": 3,
+    "max": 10,
+    "reason": "GPA trend: Only one degree — neutral score | Field: Single field — full alignment",
+    "score": 8
+   },
+   "continuity": {
+    "gaps_found": [],
+    "max": 10,
+    "reason": "Only one degree — no gaps to measure",
+    "score": 10
+   },
+   "data_completeness": {
+    "max": 5,
+    "reason": "Education records: MISSING | Experience records: MISSING | Email: MISSING | Phone: MISSING",
+    "score": 0
+   },
+   "degree_level": {
+    "max": 25,
+    "reason": "No recognized degree found",
+    "score": 0
+   },
+   "institution_quality": {
+    "institution": "Unknown",
+    "max": 20,
+    "method": "none",
+    "reason": "No higher education institution found",
+    "score": 0,
+    "tier": 3
+   },
+   "overall_gpa": {
+    "max": 30,
+    "reason": "No GPA/percentage data available",
+    "score": 0,
+    "weighted_avg": 0.0
+   }
+  },
+  "final_total": 18,
+  "label": "WEAK",
+  "name": "Jane Sample"
+ },
+ "education_full": {
+  "base_total": 89,
+  "bonus": 5,
+  "candidate_id": "cv_x",
+  "components": {
+   "consistency": {
+    "field_alignment_score": 3,
+    "gpa_trend_score": 5,
+    "max": 10,
+    "reason": "GPA trend: GPA improving across all degrees | Field: Mostly same field (2/3 match 'computer')",
+    "score": 8
+   },
+   "continuity": {
+    "gaps_found": [
+     "3 yrs (2008→2011) [minor] — unexplained",
+     "6 yrs (2011→2017) [moderate] — justified by work"
+    ],
+    "max": 10,
+    "reason": "2 gap(s) found: 3 yrs (2008→2011) [minor] — unexplained; 6 yrs (2011→2017) [moderate] — justified by work",
+    "score": 8
+   },
+   "data_completeness": {
+    "max": 5,
+    "reason": "Education records: present | GPA/percentage in top degree: present | Experience records: present | Email: present | Phone: present",
+    "score": 5
+   },
+   "degree_level": {
+    "max": 25,
+    "reason": "PhD Electrical Engineering from Massachusetts Institute of Technology",
+    "score": 25
+   },
+   "institution_quality": {
+    "institution": "Massachusetts Institute of Technology",
+    "max": 20,
+    "method": "qs_matrix",
+    "reason": "QS 2025 rank 1  Tier 1 | Matched: Massachusetts Institute of Technology (MIT)  | Institution: Massachusetts Institute of Technology",
+    "score": 18,
+    "tier": 1
+   },
+   "overall_gpa": {
+    "max": 30,
+    "reason": "Weighted avg: 94.2% | BSc Computer Science=87.5% (w=1) | MS Computer Science=92.5% (w=2) | PhD Electrical Engineering=97.5% (w=3)",
+    "score": 30,
+    "weighted_avg": 94.17
+   }
+  },
+  "final_total": 94,
+  "label": "EXCELLENT",
+  "name": "Jane Sample"
+ },
+ "experience_academic": {
+  "career": {
+   "avg_tenure_months": 70.3,
+   "domain_continuity": "moderate",
+   "notes": [
+    "Long average tenure (70m)  good stability."
+   ],
+   "seniority_trajectory": [
+    {
+     "company": "Example University",
+     "months": 41,
+     "role": "Lecturer in Computer Science",
+     "seniority_level": 3
+    },
+    {
+     "company": "Example University",
+     "months": 71,
+     "role": "Assistant Professor",
+     "seniority_level": 4
+    },
+    {
+     "company": "Sample Institute",
+     "months": 99,
+     "role": "Associate Professor",
+     "seniority_level": 5
+    }
+   ],
+   "seniority_trend": "rising",
+   "total_experience_months": 211
+  },
+  "combined": {
+   "final_score": 91.7,
+   "grade": "STRONG",
+   "module_38_raw": 55.0,
+   "module_39_raw": null,
+   "note": "Module 3.9 not applicable (inferred skills). Score rescaled from 3.8 only."
+  },
+  "email": null,
+  "score_38": {
+   "max": 60,
+   "raw": 55.0,
+   "reasons": {
+    "data_quality": "Missing emp_type: 1 | missing description: 1 | missing edu start_year: 0 | score 12.5/15",
+    "domain_continuity": "Domain continuity: moderate | score 4.5/7",
+    "gap_detection": "1 gap(s) found: 0 major, 0 significant, 0 minor | score 8.0/8",
+    "gap_justification": "0 unjustified gap(s) | score 6.0/6",
+    "overlap_analysis": "0 job overlap(s): 0 concerning, 0 review-needed | score 6.0/6",
+    "role_seniority": "Trend: rising | max level reached: 5 | score 10.0/10",
+    "tenure_consistency": "Avg tenure: 70m | score 8.0/8"
+   },
+   "scores": {
+    "data_quality": 12.5,
+    "domain_continuity": 4.5,
+    "gap_detection": 8.0,
+    "gap_justification": 6,
+    "overlap_analysis": 6,
+    "role_seniority": 10,
+    "tenure_consistency": 8
+   }
+  },
+  "score_39": {
+   "applicable": false,
+   "max": 40,
+   "raw": 0,
+   "reason": "Skill module not applicable.",
+   "reasons": {},
+   "scores": {
+    "skill_consistency": 0,
+    "skill_experience": 0,
+    "skill_publication": 0
+   }
+  },
+  "timeline": {
+   "edu_overlaps": [
+    {
+     "concern_level": "reasonable",
+     "edu": "MS Computer Science @ University of Oxford (end 2011)",
+     "job": "Lecturer in Computer Science @ Example University",
+     "months": 35
+    },
+    {
+     "concern_level": "reasonable",
+     "edu": "PhD Electrical Engineering @ Massachusetts Institute of Technology (end 2017)",
+     "job": "Lecturer in Computer Science @ Example University",
+     "months": 5
+    },
+    {
+     "concern_level": "reasonable",
+     "edu": "PhD Electrical Engineering @ Massachusetts Institute of Technology (end 2017)",
+     "job": "Assistant Professor @ Example University",
+     "months": 63
+    }
+   ],
+   "flags": [],
+   "gaps": [
+    {
+     "followed_by": "Assistant Professor @ Example University",
+     "justified": true,
+     "months": 3,
+     "period": "2012-06  2012-09",
+     "preceded_by": "Lecturer in Computer Science @ Example University"
+    }
+   ],
+   "job_overlaps": []
+  }
+ },
+ "experience_empty": {
+  "career": {
+   "avg_tenure_months": 0,
+   "domain_continuity": "weak",
+   "notes": [
+    "No experience records found."
+   ],
+   "seniority_trajectory": [],
+   "seniority_trend": "flat",
+   "total_experience_months": 0
+  },
+  "combined": {
+   "final_score": 64.3,
+   "grade": "SATISFACTORY",
+   "module_38_raw": 38.6,
+   "module_39_raw": null,
+   "note": "Module 3.9 not applicable (inferred skills). Score rescaled from 3.8 only."
+  },
+  "email": null,
+  "score_38": {
+   "max": 60,
+   "raw": 38.6,
+   "reasons": {
+    "data_quality": "Missing emp_type: 0 | missing description: 0 | missing edu start_year: 0 | score 15.0/15",
+    "domain_continuity": "Domain continuity: weak | score 2.0/7",
+    "gap_detection": "0 gap(s) found: 0 major, 0 significant, 0 minor | score 8.0/8",
+    "gap_justification": "0 unjustified gap(s) | score 6.0/6",
+    "overlap_analysis": "0 job overlap(s): 0 concerning, 0 review-needed | score 6.0/6",
+    "role_seniority": "Trend: flat | max level reached: 0 | score 0.0/10",
+    "tenure_consistency": "Avg tenure: 0m | score 1.6/8"
+   },
+   "scores": {
+    "data_quality": 15.0,
+    "domain_continuity": 2.0,
+    "gap_detection": 8.0,
+    "gap_justification": 6,
+    "overlap_analysis": 6,
+    "role_seniority": 0,
+    "tenure_consistency": 1.6
+   }
+  },
+  "score_39": {
+   "applicable": false,
+   "max": 40,
+   "raw": 0,
+   "reason": "Skill module not applicable.",
+   "reasons": {},
+   "scores": {
+    "skill_consistency": 0,
+    "skill_experience": 0,
+    "skill_publication": 0
+   }
+  },
+  "timeline": {
+   "edu_overlaps": [],
+   "flags": [],
+   "gaps": [],
+   "job_overlaps": []
+  }
+ },
+ "experience_messy": {
+  "career": {
+   "avg_tenure_months": 8.5,
+   "domain_continuity": "strong",
+   "notes": [
+    "Seniority appears to decline  verify role titles.",
+    "Short average tenure (8m)  possible job-hopping."
+   ],
+   "seniority_trajectory": [
+    {
+     "company": "Alpha Ltd",
+     "months": 12,
+     "role": "Senior Engineer",
+     "seniority_level": 3
+    },
+    {
+     "company": "Beta Ltd",
+     "months": 11,
+     "role": "Sales Officer",
+     "seniority_level": 3
+    },
+    {
+     "company": "Gamma Consulting",
+     "months": 6,
+     "role": "Junior Developer",
+     "seniority_level": 3
+    },
+    {
+     "company": "Delta Ltd",
+     "months": 5,
+     "role": "Trainee",
+     "seniority_level": 1
+    }
+   ],
+   "seniority_trend": "declining",
+   "total_experience_months": 34
+  },
+  "combined": {
+   "final_score": 71.0,
+   "grade": "GOOD",
+   "module_38_raw": 42.6,
+   "module_39_raw": null,
+   "note": "Module 3.9 not applicable (inferred skills). Score rescaled from 3.8 only."
+  },
+  "email": "Subject: Request for Additional Information  CV Review (Jane Sample)\n\nDear Jane Sample,\n\nThank you for submitting your CV for our review. As part of our structured\nevaluation process, we analyse employment history, career progression, and\nskill evidence in detail. We have identified a few areas where further\nclarification would help us complete a fair and accurate assessment.\n\nQUESTIONS FOR YOUR CLARIFICATION\n\n   Your CV indicates you held 'Senior Engineer @ Alpha Ltd' and 'Sales Officer @ Beta Ltd' concurrently for 10 month(s). Could you clarify the nature and hours of each role?\n   Your average tenure per role is relatively short. Could you briefly explain the reasons for the transitions?\n\nPlease reply within 5 business days. Your responses will be treated\nconfidentially and used solely for the purposes of this evaluation.\n\nWe appreciate your time and look forward to hearing from you.\n\nWarm regards,\nCV Assessment Team\n",
+  "score_38": {
+   "max": 60,
+   "raw": 42.6,
+   "reasons": {
+    "data_quality": "Missing emp_type: 0 | missing description: 1 | missing edu start_year: 0 | score 14.0/15",
+    "domain_continuity": "Domain continuity: strong | score 7.0/7",
+    "gap_detection": "2 gap(s) found: 0 major, 0 significant, 0 minor | score 8.0/8",
+    "gap_justification": "0 unjustified gap(s) | score 6.0/6",
+    "overlap_analysis": "1 job overlap(s): 1 concerning, 0 review-needed | score 3.0/6",
+    "role_seniority": "Trend: declining | max level reached: 3 | score 3.0/10",
+    "tenure_consistency": "Avg tenure: 8m | score 1.6/8"
+   },
+   "scores": {
+    "data_quality": 14.0,
+    "domain_continuity": 7.0,
+    "gap_detection": 8.0,
+    "gap_justification": 6,
+    "overlap_analysis": 3,
+    "role_seniority": 3.0,
+    "tenure_consistency": 1.6
+   }
+  },
+  "score_39": {
+   "applicable": false,
+   "max": 40,
+   "raw": 0,
+   "reason": "Skill module not applicable.",
+   "reasons": {},
+   "scores": {
+    "skill_consistency": 0,
+    "skill_experience": 0,
+    "skill_publication": 0
+   }
+  },
+  "timeline": {
+   "edu_overlaps": [
+    {
+     "concern_level": "review_needed",
+     "edu": "MBA @ Imaginary Institute of Nowhere (end 2015)",
+     "job": "Junior Developer @ Gamma Consulting",
+     "months": 6
+    },
+    {
+     "concern_level": "review_needed",
+     "edu": "MBA @ Imaginary Institute of Nowhere (end 2015)",
+     "job": "Trainee @ Delta Ltd",
+     "months": 5
+    }
+   ],
+   "flags": [
+    "JOB OVERLAP (10m): 'Senior Engineer' and 'Sales Officer'  full-time?"
+   ],
+   "gaps": [
+    {
+     "followed_by": "Junior Developer @ Gamma Consulting",
+     "justified": true,
+     "months": 28,
+     "period": "2011-02  2013-06",
+     "preceded_by": "Sales Officer @ Beta Ltd"
+    },
+    {
+     "followed_by": "Trainee @ Delta Ltd",
+     "justified": true,
+     "months": 8,
+     "period": "2013-12  2014-08",
+     "preceded_by": "Junior Developer @ Gamma Consulting"
+    }
+   ],
+   "job_overlaps": [
+    {
+     "concern_level": "concerning",
+     "job_a": "Senior Engineer @ Alpha Ltd",
+     "job_b": "Sales Officer @ Beta Ltd",
+     "months": 10
+    }
+   ]
+  }
+ },
+ "extraction_validators": [
+  {
+   "board": null,
+   "cgpa": 3.5,
+   "cgpa_scale": null,
+   "degree": "BS",
+   "end_year": null,
+   "field": null,
+   "institution": null,
+   "percentage": 81.0,
+   "start_year": 2004
+  },
+  {
+   "board": null,
+   "cgpa": null,
+   "cgpa_scale": null,
+   "degree": null,
+   "end_year": null,
+   "field": null,
+   "institution": null,
+   "percentage": null,
+   "start_year": null
+  },
+  {
+   "company": null,
+   "description": null,
+   "employment_type": null,
+   "end_date": null,
+   "role": null,
+   "start_date": "2017-09"
+  },
+  {
+   "company": null,
+   "description": null,
+   "employment_type": null,
+   "end_date": "2019-04",
+   "role": null,
+   "start_date": "2017-03"
+  },
+  {
+   "company": null,
+   "description": null,
+   "employment_type": null,
+   "end_date": null,
+   "role": null,
+   "start_date": "2015"
+  },
+  {
+   "authors": [],
+   "authorship_role": null,
+   "core_rank": null,
+   "impact_factor": null,
+   "indexed_in": null,
+   "issn": null,
+   "quartile": null,
+   "scopus_indexed": null,
+   "title": "T",
+   "type": "journal",
+   "venue": null,
+   "wos_indexed": null,
+   "year": 2019
+  }
+ ],
+ "institution_llm_replies": {
+  "fenced": {
+   "method": "llm_fallback",
+   "reason": "LLM scored",
+   "score": 9,
+   "tier": 2
+  },
+  "garbage": {
+   "method": "llm_parse_error",
+   "reason": "LLM response could not be parsed  defaulted to Tier 3",
+   "score": 6,
+   "tier": 3
+  },
+  "plain": {
+   "method": "llm_fallback",
+   "reason": "ok",
+   "score": 14,
+   "tier": 2
+  }
+ },
+ "institutions": {
+  "COMSATS University Islamabad": {
+   "method": "qs_matrix",
+   "reason": "QS 2025 rank 720  Tier 2 | Matched: COMSATS University Islamabad",
+   "score": 12,
+   "tier": 2
+  },
+  "Imaginary Institute of Nowhere": {
+   "method": "llm_unavailable",
+   "reason": "No LLM caller provided  defaulted to Tier 3",
+   "score": 6,
+   "tier": 3
+  },
+  "National University of Modern Languages": {
+   "method": "qs_matrix",
+   "reason": "QS 2025 rank 1401  Tier 3 | Matched: National University of Modern Languages (NUML), Islamabad",
+   "score": 6,
+   "tier": 3
+  },
+  "UCL": {
+   "method": "qs_matrix",
+   "reason": "QS 2025 rank 9  Tier 1 | Matched: UCL",
+   "score": 18,
+   "tier": 1
+  },
+  "University of Engineering and Technology Lahore": {
+   "method": "qs_matrix",
+   "reason": "QS 2025 rank 760  Tier 2 | Matched: University of Engineering & Technology (UET) Lahore",
+   "score": 12,
+   "tier": 2
+  },
+  "University of Oxford": {
+   "method": "qs_matrix",
+   "reason": "QS 2025 rank 3  Tier 1 | Matched: University of Oxford",
+   "score": 18,
+   "tier": 1
+  },
+  "Unknown": {
+   "method": "llm_unavailable",
+   "reason": "No LLM caller provided  defaulted to Tier 3",
+   "score": 6,
+   "tier": 3
+  }
+ },
+ "normalize_education": [
+  {
+   "cgpa": 3.2,
+   "cgpa_scale": 4.0,
+   "normalized_percentage": 80.0
+  },
+  {
+   "cgpa": 3.2,
+   "cgpa_scale": 4.0,
+   "normalized_percentage": 80.0
+  },
+  {
+   "cgpa": 4.5,
+   "cgpa_scale": 5.0,
+   "normalized_percentage": 90.0
+  },
+  {
+   "normalized_percentage": 71.24,
+   "percentage": 71.239
+  },
+  {
+   "cgpa": 3.9,
+   "normalized_percentage": 60.0,
+   "percentage": 60
+  },
+  {
+   "degree": "PhD",
+   "normalized_percentage": null
+  }
+ ],
+ "overall": [
+  {
+   "module_summary": [
+    {
+     "grade": "GOOD",
+     "max": 100,
+     "name": "3.1 Educational Profile",
+     "score": 82,
+     "weight": "25%"
+    },
+    {
+     "grade": "SATISFACTORY",
+     "max": 100,
+     "name": "3.2-3.7 Research Profile",
+     "score": 71.3,
+     "weight": "35%"
+    },
+    {
+     "grade": "SATISFACTORY",
+     "max": 100,
+     "name": "3.8-3.9 Experience & Skills",
+     "score": 63.5,
+     "weight": "20%"
+    },
+    {
+     "grade": "FAIR",
+     "max": 100,
+     "name": "3.6-3.7 Research Focus & Collaboration",
+     "score": 65.5,
+     "weight": "10%"
+    }
+   ],
+   "overall_grade": "SATISFACTORY",
+   "overall_percentage": 64.7,
+   "overall_score": 64.7,
+   "recommendations": [
+    "Clarify unexplained education gaps with documentation of work experience",
+    "r1",
+    "Provide documentation/explanation for employment gaps and role overlaps",
+    "Maintain current research trajectory"
+   ],
+   "summary_interpretation": "Satisfactory profile with acceptable qualifications but notable gaps in research output or career continuity. May benefit from addressing specific deficiencies before senior role consideration.",
+   "top_strengths": [
+    "PhD qualification (highest tier degree)",
+    "Strong GPA performance (Weighted avg: 94.2%)",
+    "Decent publication record (6 publications)",
+    "Excellent collaboration network with international reach",
+    "Clear career progression to senior roles"
+   ]
+  },
+  {
+   "module_summary": [
+    {
+     "grade": "INCOMPLETE",
+     "max": 100,
+     "name": "3.1 Educational Profile",
+     "score": 0,
+     "weight": "25%"
+    },
+    {
+     "grade": "INCOMPLETE",
+     "max": 100,
+     "name": "3.2-3.7 Research Profile",
+     "score": 0,
+     "weight": "35%"
+    },
+    {
+     "grade": "INCOMPLETE",
+     "max": 100,
+     "name": "3.8-3.9 Experience & Skills",
+     "score": 0,
+     "weight": "20%"
+    },
+    {
+     "grade": "WEAK",
+     "max": 100,
+     "name": "3.6-3.7 Research Focus & Collaboration",
+     "score": 0.0,
+     "weight": "10%"
+    }
+   ],
+   "overall_grade": "WEAK",
+   "overall_percentage": 0.0,
+   "overall_score": 0.0,
+   "recommendations": [
+    "Submit education records for evaluation",
+    "Submit research publication records",
+    "Submit employment history",
+    "Expand into adjacent research domains"
+   ],
+   "summary_interpretation": "Concerning profile with major deficiencies. Recommend requesting additional documentation or substantial improvements before further evaluation.",
+   "top_strengths": [
+    "No strong signals detected"
+   ]
+  }
+ ],
+ "research_capped": {
+  "base_score": 76.0,
+  "base_total": 76.0,
+  "bonus_breakdown": {
+   "books": {
+    "bonus": 0.0,
+    "count": 0,
+    "present": false
+   },
+   "patents": {
+    "bonus": 0.0,
+    "count": 0,
+    "present": false
+   },
+   "total_bonuses": 0.0
+  },
+  "candidate_id": "cv_x",
+  "components": {
+   "authorship_strength": {
+    "max": 20,
+    "reasons": [
+     "12 First Author = 48pts",
+     "All 12 papers as first author (+3)",
+     "Capped at 20 (raw=51.0)"
+    ],
+    "score": 20,
+    "warnings": []
+   },
+   "conference_maturity": {
+    "max": 12,
+    "reasons": [
+     "No conference papers  0 pts"
+    ],
+    "score": 0.0,
+    "warnings": []
+   },
+   "patents_&_books": {
+    "max": 10,
+    "reasons": [
+     "No patents or books  0 pts"
+    ],
+    "score": 0.0,
+    "warnings": []
+   },
+   "publication_quality": {
+    "max": 35,
+    "reasons": [
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Capped at 35 (raw=96.0)",
+     "12 papers total (12 journal, 0 conf)"
+    ],
+    "score": 35,
+    "warnings": []
+   },
+   "research_collaboration": {
+    "max": 15,
+    "reasons": [
+     "High collaboration: 24 unique co-authors, avg 3.0 authors/paper"
+    ],
+    "score": 13.0,
+    "warnings": []
+   },
+   "supervision_record": {
+    "max": 8,
+    "reasons": [
+     "9 PHD = 13.5pts",
+     "Capped at 8"
+    ],
+    "score": 8,
+    "warnings": []
+   }
+  },
+  "counts": {
+   "total_books": 0,
+   "total_conference_papers": 0,
+   "total_journal_papers": 12,
+   "total_patents": 0,
+   "total_publications": 12,
+   "total_supervised_students": 9
+  },
+  "final_total": 92.7,
+  "id": 1,
+  "label": "EXCELLENT",
+  "max_base": 82,
+  "name": "Jane Sample",
+  "normalized_score": 92.7,
+  "recommendations": [
+   "Consider publishing in A/B-ranked CORE conferences",
+   "Document patents or book chapters in the database"
+  ],
+  "warnings": []
+ },
+ "research_empty": {
+  "base_score": 2.0,
+  "base_total": 2.0,
+  "bonus_breakdown": {
+   "books": {
+    "bonus": 0.0,
+    "count": 0,
+    "present": false
+   },
+   "patents": {
+    "bonus": 0.0,
+    "count": 0,
+    "present": false
+   },
+   "total_bonuses": 0.0
+  },
+  "candidate_id": "cv_x",
+  "components": {
+   "authorship_strength": {
+    "max": 20,
+    "reasons": [],
+    "score": 0.0,
+    "warnings": []
+   },
+   "conference_maturity": {
+    "max": 12,
+    "reasons": [
+     "No conference papers  0 pts"
+    ],
+    "score": 0.0,
+    "warnings": []
+   },
+   "patents_&_books": {
+    "max": 10,
+    "reasons": [
+     "No patents or books  0 pts"
+    ],
+    "score": 0.0,
+    "warnings": []
+   },
+   "publication_quality": {
+    "max": 35,
+    "reasons": [
+     "0 papers total (0 journal, 0 conf)"
+    ],
+    "score": 0,
+    "warnings": []
+   },
+   "research_collaboration": {
+    "max": 15,
+    "reasons": [
+     "No publications  grace 2 pts"
+    ],
+    "score": 2.0,
+    "warnings": [
+     "No publication data"
+    ]
+   },
+   "supervision_record": {
+    "max": 8,
+    "reasons": [
+     "No supervision records  0 pts (may be unrecorded)"
+    ],
+    "score": 0.0,
+    "warnings": [
+     "No supervised students in database"
+    ]
+   }
+  },
+  "counts": {
+   "total_books": 0,
+   "total_conference_papers": 0,
+   "total_journal_papers": 0,
+   "total_patents": 0,
+   "total_publications": 0,
+   "total_supervised_students": 0
+  },
+  "final_total": 2.4,
+  "id": 1,
+  "label": "WEAK",
+  "max_base": 82,
+  "name": "Jane Sample",
+  "normalized_score": 2.4,
+  "recommendations": [
+   "Target Q1/Q2 Scopus-indexed journals to improve publication quality",
+   "Increase first-author publications to demonstrate research leadership",
+   "Consider publishing in A/B-ranked CORE conferences",
+   "Document supervised students (PhD/MS/BS) in the database",
+   "Document patents or book chapters in the database",
+   "Expand collaboration network  especially international partners"
+  ],
+  "warnings": [
+   "No publication data",
+   "No supervised students in database"
+  ]
+ },
+ "research_helpers": {
+  "core": [
+   "A*",
+   "B",
+   "C",
+   null
+  ],
+  "indexing": [
+   {
+    "proc_indexed_in": [
+     "IEEE Xplore",
+     "Scopus"
+    ],
+    "proc_scopus_indexed": true,
+    "publisher": "IEEE"
+   },
+   {
+    "proc_indexed_in": [
+     "Scopus (possible)"
+    ],
+    "proc_scopus_indexed": true,
+    "publisher": "Unknown"
+   },
+   {
+    "proc_indexed_in": [],
+    "proc_scopus_indexed": false,
+    "publisher": "Unknown"
+   },
+   {
+    "proc_indexed_in": [
+     "Springer",
+     "Scopus"
+    ],
+    "proc_scopus_indexed": true,
+    "publisher": "Springer"
+   }
+  ],
+  "maturity": [
+   {
+    "age_years": 36,
+    "earliest_year": 1990,
+    "maturity_label": "Mature (36+ yrs, est. 1990)",
+    "ordinal_edition": null
+   },
+   {
+    "age_years": 14,
+    "earliest_year": 2012,
+    "maturity_label": "Established (14 yrs, est. 2012)",
+    "ordinal_edition": null
+   },
+   {
+    "age_years": 6,
+    "earliest_year": 2020,
+    "maturity_label": "Growing (6 yrs, est. 2020)",
+    "ordinal_edition": null
+   },
+   {
+    "age_years": 2,
+    "earliest_year": 2024,
+    "maturity_label": "Newer venue (2 yrs, est. 2024)",
+    "ordinal_edition": "3rd"
+   },
+   {
+    "age_years": 24,
+    "earliest_year": null,
+    "maturity_label": "Mature series (25th ed., ~24+ yrs)",
+    "ordinal_edition": "25th"
+   },
+   {
+    "age_years": 11,
+    "earliest_year": null,
+    "maturity_label": "Established series (12th ed., ~11 yrs)",
+    "ordinal_edition": "12th"
+   },
+   {
+    "age_years": 5,
+    "earliest_year": null,
+    "maturity_label": "Growing series (6th ed., ~5 yrs)",
+    "ordinal_edition": "6th"
+   },
+   {
+    "age_years": 1,
+    "earliest_year": null,
+    "maturity_label": "Newer series (2nd ed., ~1 yrs)",
+    "ordinal_edition": "2nd"
+   },
+   {
+    "age_years": null,
+    "earliest_year": null,
+    "maturity_label": "Maturity unresolvable (no ordinal, no API data)",
+    "ordinal_edition": null
+   }
+  ],
+  "ordinal": [
+   "12th",
+   "2nd",
+   null
+  ],
+  "roles": [
+   "first_and_corresponding",
+   "co_author",
+   "unknown",
+   "unknown",
+   "unknown"
+  ]
+ },
+ "research_mixed": {
+  "base_score": 43.0,
+  "base_total": 43.0,
+  "bonus_breakdown": {
+   "books": {
+    "bonus": 5.0,
+    "count": 2,
+    "present": true
+   },
+   "patents": {
+    "bonus": 5.0,
+    "count": 2,
+    "present": true
+   },
+   "total_bonuses": 10.0
+  },
+  "candidate_id": "cv_x",
+  "components": {
+   "authorship_strength": {
+    "max": 20,
+    "reasons": [
+     "1 Co Author = 1pts",
+     "1 Corresponding Author = 3pts",
+     "1 First Author = 4pts",
+     "1 Unknown = 2pts [unverified  partial credit]"
+    ],
+    "score": 10.0,
+    "warnings": [
+     "'Notes on Nothing': authorship unverified"
+    ]
+   },
+   "conference_maturity": {
+    "max": 12,
+    "reasons": [
+     "'Example Conference (EXC)': mature (30+ yrs, est. 1996)  2.5pts",
+     "'Local Meeting': maturity unresolvable (no ordinal, no api data)  1.5pts"
+    ],
+    "score": 4.0,
+    "warnings": [
+     "'Local Meeting': maturity unknown (partial 1.5 pts)"
+    ]
+   },
+   "patents_&_books": {
+    "max": 10,
+    "reasons": [
+     "Granted patent 'US1': 5.0pts",
+     "Patent (pending/unverified): 2pts",
+     "Edited/co-authored book: 4pts",
+     "Book (role unspecified): 2pts [partial]",
+     "Capped at 10"
+    ],
+    "score": 10,
+    "warnings": [
+     "Patent number missing  treated as pending",
+     "Book authorship role not specified"
+    ]
+   },
+   "publication_quality": {
+    "max": 35,
+    "reasons": [
+     "Journal 'A Study of Sample Networks': 8.0pts [Q1 + WoS]",
+     "Journal 'Notes on Nothing': 0.5pts [Unranked/unverified]",
+     "Conf 'Example Conference (EXC)': 8.0pts [A* CORE]",
+     "Conf 'Local Meeting': 0.5pts [Unranked, unknown pub.]",
+     "4 papers total (2 journal, 2 conf)"
+    ],
+    "score": 17.0,
+    "warnings": []
+   },
+   "research_collaboration": {
+    "max": 15,
+    "reasons": [
+     "Moderate collaboration: 5 unique co-authors, avg 2.8 authors/paper",
+     "International collaboration detected (+2 pts)"
+    ],
+    "score": 9.0,
+    "warnings": []
+   },
+   "supervision_record": {
+    "max": 8,
+    "reasons": [
+     "1  = 0.5pts",
+     "1 MS = 1.0pts",
+     "1 PHD = 1.5pts"
+    ],
+    "score": 3.0,
+    "warnings": []
+   }
+  },
+  "counts": {
+   "total_books": 2,
+   "total_conference_papers": 2,
+   "total_journal_papers": 2,
+   "total_patents": 2,
+   "total_publications": 4,
+   "total_supervised_students": 3
+  },
+  "final_total": 62.4,
+  "id": 1,
+  "label": "DEVELOPING",
+  "max_base": 82,
+  "name": "Jane Sample",
+  "normalized_score": 52.4,
+  "recommendations": [
+   "Target Q1/Q2 Scopus-indexed journals to improve publication quality",
+   "Add valid DOIs for 2 publication(s)  improves authorship detection",
+   "Increase first-author publications to demonstrate research leadership",
+   "Target established/mature conference series (10+ year history)"
+  ],
+  "warnings": [
+   "'Notes on Nothing': authorship unverified",
+   "'Local Meeting': maturity unknown (partial 1.5 pts)"
+  ]
+ },
+ "seniority": [
+  [
+   "Research Assistant",
+   2
+  ],
+  [
+   "Associate Professor",
+   5
+  ],
+  [
+   "Vice President",
+   6
+  ],
+  [
+   "Junior Analyst",
+   3
+  ],
+  [
+   "Team Lead",
+   4
+  ],
+  [
+   "Managing Director",
+   5
+  ],
+  [
+   "Chief Engineer",
+   3
+  ],
+  [
+   "Head of Department",
+   4
+  ],
+  [
+   "",
+   2
+  ],
+  [
+   null,
+   2
+  ],
+  [
+   "Gardener",
+   2
+  ]
+ ],
+ "skills": {
+  "analysis": {
+   "applicable": true,
+   "llm_score_reasons": {
+    "skill_consistency": "ok",
+    "skill_experience": "ok",
+    "skill_publication": "ok"
+   },
+   "llm_scores": {
+    "skill_consistency": 6.25,
+    "skill_experience": 14.0,
+    "skill_publication": 99.0
+   },
+   "partial_count": 0,
+   "reason": "2 explicit skill(s) evaluated by LLM.",
+   "skill_details": [
+    {
+     "evidence_strength": "STRONG",
+     "exp_match_count": 2,
+     "exp_roles": [
+      "Taught programming"
+     ],
+     "inferred": false,
+     "pub_match_count": 1,
+     "pub_titles": [
+      "Sample Networks"
+     ],
+     "reasoning": "Seen in both.",
+     "skill": "Python",
+     "source_diversity": 3
+    },
+    {
+     "evidence_strength": "UNSUPPORTED",
+     "exp_match_count": 0,
+     "exp_roles": [
+      "None found"
+     ],
+     "inferred": false,
+     "pub_match_count": 0,
+     "pub_titles": [
+      "None found"
+     ],
+     "reasoning": "No link.",
+     "skill": "Welding",
+     "source_diversity": 0
+    }
+   ],
+   "strong_count": 1,
+   "unsupported_count": 1,
+   "weak_count": 0
+  },
+  "scored": {
+   "career": {
+    "avg_tenure_months": 70.3,
+    "domain_continuity": "moderate",
+    "notes": [
+     "Long average tenure (70m)  good stability."
+    ],
+    "seniority_trajectory": [
+     {
+      "company": "Example University",
+      "months": 41,
+      "role": "Lecturer in Computer Science",
+      "seniority_level": 3
+     },
+     {
+      "company": "Example University",
+      "months": 71,
+      "role": "Assistant Professor",
+      "seniority_level": 4
+     },
+     {
+      "company": "Sample Institute",
+      "months": 99,
+      "role": "Associate Professor",
+      "seniority_level": 5
+     }
+    ],
+    "seniority_trend": "rising",
+    "total_experience_months": 211
+   },
+   "combined": {
+    "final_score": 87.2,
+    "grade": "STRONG",
+    "module_38_raw": 55.0,
+    "module_39_raw": 32.2,
+    "note": "Both modules scored."
+   },
+   "email": "Subject: Request for Additional Information  CV Review (Jane Sample)\n\nDear Jane Sample,\n\nThank you for submitting your CV for our review. As part of our structured\nevaluation process, we analyse employment history, career progression, and\nskill evidence in detail. We have identified a few areas where further\nclarification would help us complete a fair and accurate assessment.\n\nQUESTIONS FOR YOUR CLARIFICATION\n\n   You have listed the following skill(s) for which we could not find supporting evidence in your job descriptions or publications: \"Welding\". Could you provide context on where and how you developed these skills?\n\nPlease reply within 5 business days. Your responses will be treated\nconfidentially and used solely for the purposes of this evaluation.\n\nWe appreciate your time and look forward to hearing from you.\n\nWarm regards,\nCV Assessment Team\n",
+   "score_38": {
+    "max": 60,
+    "raw": 55.0,
+    "reasons": {
+     "data_quality": "Missing emp_type: 1 | missing description: 1 | missing edu start_year: 0 | score 12.5/15",
+     "domain_continuity": "Domain continuity: moderate | score 4.5/7",
+     "gap_detection": "1 gap(s) found: 0 major, 0 significant, 0 minor | score 8.0/8",
+     "gap_justification": "0 unjustified gap(s) | score 6.0/6",
+     "overlap_analysis": "0 job overlap(s): 0 concerning, 0 review-needed | score 6.0/6",
+     "role_seniority": "Trend: rising | max level reached: 5 | score 10.0/10",
+     "tenure_consistency": "Avg tenure: 70m | score 8.0/8"
+    },
+    "scores": {
+     "data_quality": 12.5,
+     "domain_continuity": 4.5,
+     "gap_detection": 8.0,
+     "gap_justification": 6,
+     "overlap_analysis": 6,
+     "role_seniority": 10,
+     "tenure_consistency": 8
+    }
+   },
+   "score_39": {
+    "applicable": true,
+    "max": 40,
+    "raw": 32.2,
+    "reason": "2 explicit skill(s) evaluated by LLM.",
+    "reasons": {
+     "skill_consistency": "score 6.2/10 | ok",
+     "skill_experience": "score 14.0/18 | ok",
+     "skill_publication": "score 12/12 | ok"
+    },
+    "scores": {
+     "skill_consistency": 6.2,
+     "skill_experience": 14.0,
+     "skill_publication": 12
+    }
+   },
+   "timeline": {
+    "edu_overlaps": [
+     {
+      "concern_level": "reasonable",
+      "edu": "MS Computer Science @ University of Oxford (end 2011)",
+      "job": "Lecturer in Computer Science @ Example University",
+      "months": 35
+     },
+     {
+      "concern_level": "reasonable",
+      "edu": "PhD Electrical Engineering @ Massachusetts Institute of Technology (end 2017)",
+      "job": "Lecturer in Computer Science @ Example University",
+      "months": 5
+     },
+     {
+      "concern_level": "reasonable",
+      "edu": "PhD Electrical Engineering @ Massachusetts Institute of Technology (end 2017)",
+      "job": "Assistant Professor @ Example University",
+      "months": 63
+     }
+    ],
+    "flags": [],
+    "gaps": [
+     {
+      "followed_by": "Assistant Professor @ Example University",
+      "justified": true,
+      "months": 3,
+      "period": "2012-06  2012-09",
+      "preceded_by": "Lecturer in Computer Science @ Example University"
+     }
+    ],
+    "job_overlaps": []
+   }
+  }
+ },
+ "skills_not_applicable": [
+  {
+   "applicable": false,
+   "partial_count": 0,
+   "reason": "No skills listed in CV.",
+   "skill_details": [],
+   "strong_count": 0,
+   "unsupported_count": 0,
+   "weak_count": 0
+  },
+  {
+   "applicable": false,
+   "partial_count": 0,
+   "reason": "All skills are LLM-inferred (inferred=True). Module 3.9 not scored  explicit skill claims required.",
+   "skill_details": [],
+   "strong_count": 0,
+   "unsupported_count": 0,
+   "weak_count": 0
+  }
+ ],
+ "topics": {
+  "_meta": {
+   "extra_pub_ids": [
+    99
+   ],
+   "id_coverage_ok": false,
+   "missing_pub_ids": [
+    12
+   ],
+   "themes_identified": 2,
+   "total_publications": 4
+  },
+  "applicable": true,
+  "diversity_score": 4.3,
+  "dominant_theme": "Search",
+  "focus_type": "broad_specialist",
+  "overall_interpretation": "Focused on search.",
+  "reason": "4 publication(s) analysed.",
+  "themes": [
+   {
+    "description": "Search papers.",
+    "paper_count": 2,
+    "paper_ids": [
+     13,
+     14
+    ],
+    "percentage": 50.0,
+    "theme_name": "Search"
+   },
+   {
+    "description": "Network papers.",
+    "paper_count": 1,
+    "paper_ids": [
+     11,
+     99
+    ],
+    "percentage": 25.0,
+    "theme_name": "Networks"
+   }
+  ],
+  "topic_trend": "stable",
+  "trend_explanation": "Same area."
+ }
+}

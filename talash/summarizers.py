@@ -1,4 +1,3 @@
-# summarizers.py
 """
 Comprehensive CV Evaluation Report Generator
 Generates detailed scores and analysis across all modules.
@@ -6,14 +5,16 @@ Generates detailed scores and analysis across all modules.
 State key contract (must match what each analysis node writes):
   result["education_analysis"]         from education_analysis node
   result["research_analysis"]          from research_analysis node
-  result["experience_skill_analysis"]  from experiance_skill_analysis node
+  result["experience_skill_analysis"]  from experience_skill_analysis node
   result["tvs_ccs_analysis"]           from tvs_ccs_analysis node
 """
 
 import json
 from datetime import datetime
-from typing import Dict, List, Optional, Any
-from .db_models import Candidate, CVSummary
+from typing import Any, Dict
+
+from .db_models import CVSummary
+from .score_storage import replace_scores
 
 # ============================================================================
 # SCORING WEIGHTS
@@ -74,7 +75,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
             "max": degree_level.get("max", 25),
             "percentage": pct(degree_level.get("score", 0), degree_level.get("max", 25)),
             "reason": degree_level.get("reason", ""),
-            "status": "" if degree_level.get("score", 0) >= 20 else "" if degree_level.get("score", 0) >= 10 else "",
+            "status": "",
         },
         {
             "name": "Overall GPA/Performance",
@@ -83,7 +84,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
             "percentage": pct(overall_gpa.get("score", 0), overall_gpa.get("max", 30)),
             "weighted_avg": overall_gpa.get("weighted_avg", 0),
             "reason": overall_gpa.get("reason", ""),
-            "status": "" if overall_gpa.get("score", 0) >= 24 else "" if overall_gpa.get("score", 0) >= 12 else "",
+            "status": "",
         },
         {
             "name": "Institution Quality (QS/THE Rankings)",
@@ -93,7 +94,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
             "tier": institution_quality.get("tier", "Unknown"),
             "institution": institution_quality.get("institution", "Unknown"),
             "reason": institution_quality.get("reason", ""),
-            "status": "" if institution_quality.get("score", 0) >= 15 else "" if institution_quality.get("score", 0) >= 10 else "",
+            "status": "",
         },
         {
             "name": "Academic Consistency",
@@ -103,7 +104,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
             "gpa_trend": consistency.get("gpa_trend_score", 0),
             "field_alignment": consistency.get("field_alignment_score", 0),
             "reason": consistency.get("reason", ""),
-            "status": "" if consistency.get("score", 0) >= 8 else "" if consistency.get("score", 0) >= 5 else "",
+            "status": "",
         },
         {
             "name": "Educational Continuity (Gap Analysis)",
@@ -112,7 +113,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
             "percentage": pct(continuity.get("score", 0), continuity.get("max", 10)),
             "gaps": continuity.get("gaps_found", []),
             "reason": continuity.get("reason", ""),
-            "status": "" if continuity.get("score", 0) >= 8 else "" if continuity.get("score", 0) >= 5 else "",
+            "status": "",
         },
         {
             "name": "Data Completeness (BONUS)",
@@ -120,7 +121,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
             "max": data_completeness.get("max", 5),
             "percentage": pct(data_completeness.get("score", 0), data_completeness.get("max", 5)),
             "reason": data_completeness.get("reason", ""),
-            "status": "" if data_completeness.get("score", 0) >= 4 else "",
+            "status": "",
         },
     ]
 
@@ -172,7 +173,7 @@ def generate_education_report(edu_analysis: Dict) -> Dict[str, Any]:
         "max_score": 100,
         "grade": grade,
         "percentage": pct(total_score, 100),
-        "status": "" if grade in ("EXCELLENT", "GOOD") else "" if grade == "AVERAGE" else "",
+        "status": "",
         "components": component_details,
         "base_score": edu_analysis.get("base_total", 0),
         "bonus": edu_analysis.get("bonus", 0),
@@ -192,7 +193,7 @@ def generate_research_report(research_analysis: Dict) -> Dict[str, Any]:
     Build research report from what research_analysis node stored in state:
       {
         "score":      final_score,
-        "grade":      label,          STRONG / MODERATE / WEAK
+        "grade":      label,          EXCEPTIONAL / EXCELLENT / GOOD / SATISFACTORY / DEVELOPING / WEAK
         "components": { authorship_strength, research_collaboration,
                         publication_quality, conference_maturity,
                         supervision_record, patents_books },
@@ -227,21 +228,24 @@ def generate_research_report(research_analysis: Dict) -> Dict[str, Any]:
     patents_books = components.get("patents_books", 0)
 
     component_details = [
-        {"name": "Authorship & First-Author Strength",       "score": authorship,    "max": 10,  "status": "" if authorship >= 8    else "" if authorship >= 5    else ""},
-        {"name": "Research Collaboration & Co-authorship",   "score": collaboration, "max": 15,  "status": "" if collaboration >= 12 else "" if collaboration >= 8 else ""},
-        {"name": "Publication Quality (Indexing/Quartiles)", "score": quality,       "max": 20,  "status": "" if quality >= 16       else "" if quality >= 10      else ""},
-        {"name": "Conference Maturity & Ranking",            "score": conference,    "max": 10,  "status": "" if conference >= 8     else "" if conference >= 5    else ""},
-        {"name": "Student Supervision Record",               "score": supervision,   "max": 20,  "status": "" if supervision >= 16   else "" if supervision >= 8   else ""},
-        {"name": "Patents & Books Authored",                 "score": patents_books, "max": 15,  "status": "" if patents_books >= 12 else "" if patents_books >= 6  else ""},
+        {"name": "Authorship & First-Author Strength",       "score": authorship,    "max": 20,  "status": ""},
+        {"name": "Research Collaboration & Co-authorship",   "score": collaboration, "max": 15,  "status": ""},
+        {"name": "Publication Quality (Indexing/Quartiles)", "score": quality,       "max": 35,  "status": ""},
+        {"name": "Conference Maturity & Ranking",            "score": conference,    "max": 12,  "status": ""},
+        {"name": "Student Supervision Record",               "score": supervision,   "max": 8,   "status": ""},
+        {"name": "Patents & Books Authored",                 "score": patents_books, "max": 10,  "status": ""},
     ]
 
     total_score = research_analysis.get("score", 0)
     grade       = research_analysis.get("grade", "UNKNOWN")
 
     interpretation_map = {
-        "STRONG":   "Excellent research profile with high-quality publications, strong collaboration, good indexing, and active supervision.",
-        "MODERATE": "Decent research output with some quality publications and collaboration, but room for improvement in indexing or supervision.",
-        "WEAK":     "Limited research output or publications in lower-tier venues. Concerns about verification, indexing, or collaboration.",
+        "EXCEPTIONAL":  "Exceptional research profile with high-quality publications, strong authorship and collaboration, and added strength from books or patents.",
+        "EXCELLENT":    "Excellent research profile with high-quality publications, strong collaboration, good indexing, and active supervision.",
+        "GOOD":         "Good research output with quality publications and collaboration, and some room to grow in indexing or supervision.",
+        "SATISFACTORY": "Decent research output with some quality publications and collaboration, but room for improvement in indexing or supervision.",
+        "DEVELOPING":   "Developing research profile. Publication quality, authorship, or supervision need strengthening.",
+        "WEAK":         "Limited research output or publications in lower-tier venues. Concerns about verification, indexing, or collaboration.",
     }
     interpretation = interpretation_map.get(grade, "Insufficient research data for evaluation.")
 
@@ -254,9 +258,9 @@ def generate_research_report(research_analysis: Dict) -> Dict[str, Any]:
         strengths.append(f"Decent publication record ({total_pubs} publications)")
     if collaboration >= 12:
         strengths.append("Excellent collaboration network with international reach")
-    if supervision >= 16:
+    if supervision >= 6.4:
         strengths.append("Strong supervision record with documented PhD/MS students")
-    if patents_books >= 12:
+    if patents_books >= 8:
         strengths.append("Patents or book chapters demonstrating applied research")
 
     if total_pubs < 5:
@@ -281,8 +285,8 @@ def generate_research_report(research_analysis: Dict) -> Dict[str, Any]:
         "score": total_score,
         "max_score": 100,
         "grade": grade,
-        "percentage": (total_score / 100 * 100),
-        "status": "" if grade in ("STRONG", "MODERATE") else "",
+        "percentage": total_score,
+        "status": "",
         "components": component_details,
         "publication_counts": {
             "Total Publications": total_pubs,
@@ -304,10 +308,10 @@ def generate_research_report(research_analysis: Dict) -> Dict[str, Any]:
 
 def generate_experience_skills_report(exp_analysis: Dict) -> Dict[str, Any]:
     """
-    Build experience/skills report from what experiance_skill_analysis node stored:
+    Build experience/skills report from what experience_skill_analysis node stored:
       {
         "final_score": ...,
-        "grade":       ...,    EXCELLENT / SATISFACTORY / WEAK
+        "grade":       ...,    STRONG / GOOD / SATISFACTORY / WEAK
         "module_38":   { "score": ..., "max": 60, "components": {...} },
         "module_39":   { "applicable": bool, "score": ... },
         "timeline_flags": [...],
@@ -336,13 +340,13 @@ def generate_experience_skills_report(exp_analysis: Dict) -> Dict[str, Any]:
     m38_max        = module_38.get("max", 60)
 
     sub_components = [
-        {"name": "Data Quality",               "score": m38_components.get("data_quality", 0),       "max": 10, "status": "" if m38_components.get("data_quality", 0) >= 8       else ""},
-        {"name": "Gap Detection",              "score": m38_components.get("gap_detection", 0),      "max": 10, "status": "" if m38_components.get("gap_detection", 0) >= 8      else ""},
-        {"name": "Gap Justification",          "score": m38_components.get("gap_justification", 0),  "max": 10, "status": "" if m38_components.get("gap_justification", 0) >= 8  else ""},
-        {"name": "Role Seniority Progression", "score": m38_components.get("role_seniority", 0),     "max": 10, "status": "" if m38_components.get("role_seniority", 0) >= 8     else ""},
-        {"name": "Tenure Consistency",         "score": m38_components.get("tenure_consistency", 0), "max": 10, "status": "" if m38_components.get("tenure_consistency", 0) >= 8 else ""},
-        {"name": "Domain Continuity",          "score": m38_components.get("domain_continuity", 0),  "max": 10, "status": "" if m38_components.get("domain_continuity", 0) >= 7  else ""},
-        {"name": "Overlap Analysis",           "score": m38_components.get("overlap_analysis", 0),   "max": 10, "status": "" if m38_components.get("overlap_analysis", 0) >= 8   else ""},
+        {"name": "Data Quality",               "score": m38_components.get("data_quality", 0),       "max": 15, "status": ""},
+        {"name": "Gap Detection",              "score": m38_components.get("gap_detection", 0),      "max": 8, "status": ""},
+        {"name": "Gap Justification",          "score": m38_components.get("gap_justification", 0),  "max": 6, "status": ""},
+        {"name": "Role Seniority Progression", "score": m38_components.get("role_seniority", 0),     "max": 10, "status": ""},
+        {"name": "Tenure Consistency",         "score": m38_components.get("tenure_consistency", 0), "max": 8, "status": ""},
+        {"name": "Domain Continuity",          "score": m38_components.get("domain_continuity", 0),  "max": 7, "status": ""},
+        {"name": "Overlap Analysis",           "score": m38_components.get("overlap_analysis", 0),   "max": 6, "status": ""},
     ]
 
     component_details = [
@@ -353,26 +357,27 @@ def generate_experience_skills_report(exp_analysis: Dict) -> Dict[str, Any]:
             "percentage": (m38_score / m38_max * 100) if m38_max else 0,
             "sub_components": sub_components,
             "reason": "Employment history timeline verification",
-            "status": "" if m38_score >= 45 else "" if m38_score >= 30 else "",
+            "status": "",
         }
     ]
 
     module_39     = exp_analysis.get("module_39", {})
     m39_applicable = module_39.get("applicable", False)
-    m39_score      = module_39.get("score", 0)
+    m39_score      = module_39.get("score") or 0
 
-    if m39_applicable and m39_score:
+    if m39_applicable:
         component_details.append({
             "name": "Skill Alignment with Experience & Publications (Module 3.9)",
             "score": m39_score,
             "max": 40,
             "percentage": (m39_score / 40 * 100),
             "reason": "Skills validation against job roles and research output",
-            "status": "" if m39_score >= 32 else "" if m39_score >= 20 else "",
+            "status": "",
         })
 
     interpretation_map = {
-        "EXCELLENT":    "Strong career progression with clear advancement, consistent domain expertise, and well-documented experience.",
+        "STRONG":       "Strong career progression with clear advancement, consistent domain expertise, and well-documented experience.",
+        "GOOD":         "Good career progression with relevant, mostly well-documented experience and few open questions.",
         "SATISFACTORY": "Acceptable career trajectory with some employment activity, but with inconsistencies or gaps that need clarification.",
         "WEAK":         "Limited or unclear employment history with significant gaps, overlaps, or lack of documented experience.",
     }
@@ -405,7 +410,7 @@ def generate_experience_skills_report(exp_analysis: Dict) -> Dict[str, Any]:
         "max_score": 100,
         "grade": grade,
         "percentage": final_score,
-        "status": "" if grade in ("EXCELLENT", "SATISFACTORY") else "" if grade == "WEAK" else "",
+        "status": "",
         "components": component_details,
         "timeline_flags": timeline_flags,
         "interpretation": interpretation,
@@ -418,9 +423,6 @@ def generate_experience_skills_report(exp_analysis: Dict) -> Dict[str, Any]:
 # ============================================================================
 # MODULE 3.6-3.7: TOPIC VARIABILITY & COLLABORATION REPORT
 # ============================================================================
-
-from typing import Dict, Any
-
 
 def _safe_float(x, default=0.0):
     try:
@@ -441,10 +443,7 @@ def _safe_int(x, default=0):
 
 
 def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
-    """
-    Robust TVS/CCS report generator (safe against NoneType crashes)
-    """
-
+    """Build the research focus and collaboration report. Any field may be missing."""
     if not tvs_analysis:
         return {
             "module": "3.6-3.7 Research Focus & Collaboration",
@@ -462,9 +461,6 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
     module_36 = tvs_analysis.get("module_36") or {}
     module_37 = tvs_analysis.get("module_37") or {}
 
-    # =========================
-    # SAFE EXTRACTION (CRITICAL FIX)
-    # =========================
     m36_applicable = bool(module_36.get("applicable", False))
     m36_diversity = _safe_float(module_36.get("diversity_score"), 0.0)
     m36_focus_type = module_36.get("focus_type") or "unknown"
@@ -482,9 +478,6 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
 
     component_details = []
 
-    # =========================
-    # MODULE 3.6
-    # =========================
     if m36_applicable:
         component_details.append({
             "name": "Research Topic Variability & Specialization (Module 3.6)",
@@ -495,12 +488,9 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
             "themes": m36_themes,
             "trend": m36_trend,
             "interpretation": m36_interpretation,
-            "status": "" if m36_diversity >= 7 else "" if m36_diversity >= 5 else "",
+            "status": "",
         })
 
-    # =========================
-    # MODULE 3.7
-    # =========================
     if m37_applicable:
         component_details.append({
             "name": "Research Collaboration & Network Analysis (Module 3.7)",
@@ -512,12 +502,9 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
             "recurring_collaborators": m37_recurring,
             "international": " Yes" if m37_international else " No",
             "interpretation": m37_interpretation,
-            "status": "" if m37_network_diversity >= 7 else "" if m37_network_diversity >= 5 else "",
+            "status": "",
         })
 
-    # =========================
-    # SCORE CALCULATION (SAFE)
-    # =========================
     scores = []
 
     if m36_applicable:
@@ -528,11 +515,8 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
 
     avg_score = sum(scores) / len(scores) if scores else 0.0
 
-    # =========================
-    # INTERPRETATION
-    # =========================
     if m36_applicable:
-        if m36_focus_type == "specialist":
+        if m36_focus_type == "deep_specialist":
             interpretation = (
                 f"Highly specialized research focus with {m36_themes} theme(s). "
                 f"Strong depth in a narrow domain."
@@ -550,9 +534,6 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
     else:
         interpretation = "Research focus and collaboration patterns unavailable."
 
-    # =========================
-    # STRENGTHS / WEAKNESSES
-    # =========================
     strengths = []
     weaknesses = []
     recommendations = []
@@ -580,15 +561,9 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
     if not m37_international:
         weaknesses.append("No international collaboration detected")
 
-    if m36_trend == "declining":
-        weaknesses.append("Declining research activity trend")
-
     if m37_recurring < 2:
         recommendations.append("Build stronger long-term collaborations")
 
-    # =========================
-    # GRADE
-    # =========================
     grade = "GOOD" if avg_score >= 70 else "FAIR" if avg_score >= 50 else "WEAK"
 
     return {
@@ -597,7 +572,7 @@ def generate_tvs_ccs_report(tvs_analysis: Dict) -> Dict[str, Any]:
         "max_score": 100,
         "grade": grade,
         "percentage": avg_score,
-        "status": "" if avg_score >= 70 else "" if avg_score >= 50 else "",
+        "status": "",
         "components": component_details,
         "interpretation": interpretation,
         "strengths": strengths or ["No strong signals detected"],
@@ -626,13 +601,13 @@ def generate_overall_summary(candidate_name: str, candidate_id: str, all_reports
     )
 
     if overall_weighted >= 80:
-        overall_grade, overall_status = "EXCELLENT",    ""
+        overall_grade = "EXCELLENT"
     elif overall_weighted >= 65:
-        overall_grade, overall_status = "GOOD",         ""
+        overall_grade = "GOOD"
     elif overall_weighted >= 50:
-        overall_grade, overall_status = "SATISFACTORY", ""
+        overall_grade = "SATISFACTORY"
     else:
-        overall_grade, overall_status = "WEAK",         ""
+        overall_grade = "WEAK"
 
     module_summary = [
         {
@@ -680,7 +655,7 @@ def generate_overall_summary(candidate_name: str, candidate_id: str, all_reports
         "overall_score":      round(overall_weighted, 2),
         "overall_max":        100,
         "overall_grade":      overall_grade,
-        "overall_status":     overall_status,
+        "overall_status":     "",
         "overall_percentage": round(overall_weighted, 1),
         "module_summary":     module_summary,
         "detailed_breakdown": {
@@ -714,113 +689,21 @@ def _get_overall_interpretation(score: float) -> str:
                 "substantial improvements before further evaluation.")
 
 
-# ============================================================================
-# DATABASE SAVE / LOAD
-# ============================================================================
-
-def save_summary_to_database(candidate_id: int, summary: Dict) -> bool:
-    """Save overall CV summary to cv_summaries table."""
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    try:
-        candidate = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not candidate:
-            print(f" Candidate with ID {candidate_id} not found")
-            return False
-
-        # Delete existing record (unique constraint on candidate_id)
-        session.query(CVSummary).filter_by(candidate_id=candidate_id).delete()
-        session.flush()
-
-        module_summary = summary.get("module_summary", [])
-
-        def _score(idx):
-            return float(module_summary[idx].get("score", 0)) if len(module_summary) > idx else 0.0
-
-        def _grade(idx):
-            return module_summary[idx].get("grade", "N/A") if len(module_summary) > idx else "N/A"
-
-        cv_summary = CVSummary(
-            candidate_id   = candidate_id,
-            overall_score  = float(summary.get("overall_score", 0)),
-            overall_grade  = summary.get("overall_grade", "N/A"),
-            overall_status = summary.get("overall_status", "N/A"),
-            education_score  = _score(0),
-            education_grade  = _grade(0),
-            research_score   = _score(1),
-            research_grade   = _grade(1),
-            experience_score = _score(2),
-            experience_grade = _grade(2),
-            tvs_score        = _score(3),
-            tvs_grade        = _grade(3),
-            summary_data   = json.dumps(summary),
-        )
-
-        session.add(cv_summary)
-        session.commit()
-        print(f" Saved CV summary for {candidate.name}  Score: {summary.get('overall_score', 0):.1f}/100 [{summary.get('overall_grade')}]")
-        return True
-
-    except Exception as e:
-        session.rollback()
-        print(f" Error saving CV summary: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
-    finally:
-        session.close()
-
-
-# ============================================================================
-# PRETTY PRINT
-# ============================================================================
-
-def pretty_print_overall_summary(summary: Dict) -> str:
-    output = []
-    output.append("\n\n")
-    output.append("" + "" * 88 + "")
-    output.append("" + " " * 20 + " CV COMPREHENSIVE EVALUATION REPORT " + " " * 26 + "")
-    output.append("" + "" * 88 + "")
-
-    output.append(f"\n CANDIDATE INFORMATION")
-    output.append("" * 90)
-    output.append(f"  Name:            {summary['candidate'].get('name', 'Unknown')}")
-    output.append(f"  Candidate ID:    {summary['candidate'].get('id', 'N/A')}")
-    output.append(f"  Evaluation Date: {summary['candidate'].get('evaluation_date', 'N/A')[:10]}")
-
-    output.append(f"\n OVERALL EVALUATION SCORE")
-    output.append("" * 90)
-    output.append(f"  Total Score:   {summary.get('overall_score', 0):.1f} / {summary.get('overall_max', 100)}")
-    output.append(f"  Percentage:    {summary.get('overall_percentage', 0):.1f}%")
-    output.append(f"  Grade:         {summary.get('overall_status', '')}  {summary.get('overall_grade', 'N/A')}")
-
-    output.append(f"\n MODULE BREAKDOWN (Weighted Scoring)")
-    output.append("" * 90)
-    output.append(f"  {'Module':<42} {'Score':<14} {'Grade':<16} {'Weight'}")
-    output.append(f"  {'-'*42} {'-'*14} {'-'*16} {'-'*8}")
-    for m in summary.get("module_summary", []):
-        output.append(f"  {m['name']:<42} {m['score']:.1f}/{m['max']:<10} {m['grade']:<16} {m['weight']}")
-
-    output.append(f"\n OVERALL INTERPRETATION")
-    output.append("" * 90)
-    output.append(f"  {summary.get('summary_interpretation', '')}\n")
-
-    output.append(f" TOP STRENGTHS")
-    output.append("" * 90)
-    for s in summary.get("top_strengths", []):
-        output.append(f"    {s}")
-
-    output.append(f"\n  TOP CHALLENGES/WEAKNESSES")
-    output.append("" * 90)
-    for w in summary.get("top_weaknesses", []):
-        output.append(f"    {w}")
-
-    output.append(f"\n KEY RECOMMENDATIONS")
-    output.append("" * 90)
-    for i, r in enumerate(summary.get("recommendations", []), 1):
-        output.append(f"  {i}. {r}")
-
-    output.append(f"\n{'' * 90}\n")
-    return "\n".join(output)
+def save_summary(candidate_id: int, summary: Dict) -> None:
+    """Replace the candidate's stored overall summary with this one."""
+    education, research, experience, tvs = summary["module_summary"]
+    replace_scores(candidate_id, CVSummary(
+        candidate_id=candidate_id,
+        overall_score=summary["overall_score"],
+        overall_grade=summary["overall_grade"],
+        overall_status=summary["overall_status"],
+        education_score=education["score"],
+        education_grade=education["grade"],
+        research_score=research["score"],
+        research_grade=research["grade"],
+        experience_score=experience["score"],
+        experience_grade=experience["grade"],
+        tvs_score=tvs["score"],
+        tvs_grade=tvs["grade"],
+        summary_data=json.dumps(summary),
+    ))

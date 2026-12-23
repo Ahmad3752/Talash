@@ -1,3 +1,1 @@
-"""TALASH package root."""
-
-__all__ = ["backend"]
+"""TALASH: CV extraction and candidate scoring backend."""

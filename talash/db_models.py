@@ -1,10 +1,9 @@
-from sqlalchemy import (
-    create_engine, Column, Integer, String, Float,
-    Boolean, Text, ForeignKey, Enum as SAEnum, DateTime, JSON
-)
-from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 import enum
 from datetime import datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
 
@@ -40,21 +39,22 @@ class Candidate(Base):
     phone           = Column(String)
 
     #  Data relationships 
-    education           = relationship("Education",         back_populates="candidate", cascade="all, delete-orphan")
-    experience          = relationship("Experience",        back_populates="candidate", cascade="all, delete-orphan")
-    skills              = relationship("Skill",             back_populates="candidate", cascade="all, delete-orphan")
-    publications        = relationship("Publication",       back_populates="candidate", cascade="all, delete-orphan")
-    books               = relationship("Book",              back_populates="candidate", cascade="all, delete-orphan")
-    patents             = relationship("Patent",            back_populates="candidate", cascade="all, delete-orphan")
-    supervised_students = relationship("SupervisedStudent", back_populates="candidate", cascade="all, delete-orphan")
+    education           = relationship("Education",         back_populates="candidate", cascade="all, delete-orphan", order_by="Education.id")
+    experience          = relationship("Experience",        back_populates="candidate", cascade="all, delete-orphan", order_by="Experience.id")
+    skills              = relationship("Skill",             back_populates="candidate", cascade="all, delete-orphan", order_by="Skill.id")
+    publications        = relationship("Publication",       back_populates="candidate", cascade="all, delete-orphan", order_by="Publication.id")
+    books               = relationship("Book",              back_populates="candidate", cascade="all, delete-orphan", order_by="Book.id")
+    patents             = relationship("Patent",            back_populates="candidate", cascade="all, delete-orphan", order_by="Patent.id")
+    supervised_students = relationship("SupervisedStudent", back_populates="candidate", cascade="all, delete-orphan", order_by="SupervisedStudent.id")
 
-    #  Score relationships 
-    education_scores               = relationship("EducationScore",               back_populates="candidate", cascade="all, delete-orphan")
-    research_scores                = relationship("ResearchScore",                back_populates="candidate", cascade="all, delete-orphan")
-    professional_experience_scores = relationship("ProfessionalExperienceScore",  back_populates="candidate", cascade="all, delete-orphan")
-    skill_alignment_scores         = relationship("SkillAlignmentScore",          back_populates="candidate", cascade="all, delete-orphan")
-    topic_variability_scores       = relationship("TopicVariabilityScore",        back_populates="candidate", cascade="all, delete-orphan")
-    coauthor_analysis_scores       = relationship("CoauthorAnalysisScore",        back_populates="candidate", cascade="all, delete-orphan")
+    #  Score relationships. Newest first: older versions kept a row per scoring run,
+    #  and clients read the first one.
+    education_scores               = relationship("EducationScore",               back_populates="candidate", cascade="all, delete-orphan", order_by="EducationScore.id.desc()")
+    research_scores                = relationship("ResearchScore",                back_populates="candidate", cascade="all, delete-orphan", order_by="ResearchScore.id.desc()")
+    professional_experience_scores = relationship("ProfessionalExperienceScore",  back_populates="candidate", cascade="all, delete-orphan", order_by="ProfessionalExperienceScore.id.desc()")
+    skill_alignment_scores         = relationship("SkillAlignmentScore",          back_populates="candidate", cascade="all, delete-orphan", order_by="SkillAlignmentScore.id.desc()")
+    topic_variability_scores       = relationship("TopicVariabilityScore",        back_populates="candidate", cascade="all, delete-orphan", order_by="TopicVariabilityScore.id.desc()")
+    coauthor_analysis_scores       = relationship("CoauthorAnalysisScore",        back_populates="candidate", cascade="all, delete-orphan", order_by="CoauthorAnalysisScore.id.desc()")
 
     #  Summary relationship (uselist=False  one-to-one) 
     cv_summary = relationship(

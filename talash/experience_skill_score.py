@@ -1,22 +1,17 @@
-# ============================================================
-# experience_skill_score.py
-# Complete module for Module 3.8 (Professional Experience)
-# and Module 3.9 (Skill Alignment) scoring
-# ============================================================
+"""Module 3.8 (professional experience) and module 3.9 (skill alignment) scoring."""
 
-import asyncio
 import json
-from datetime import date, datetime
-from pydantic import BaseModel, Field
-from dotenv import load_dotenv
+import logging
 import re
-import os
-from typing import Optional
+from datetime import date, datetime
 
-from .db_models import Candidate, ProfessionalExperienceScore, SkillAlignmentScore
-from .llm_client import litellm_chat
+from pydantic import BaseModel, Field
 
-load_dotenv()
+from .db_models import ProfessionalExperienceScore, SkillAlignmentScore
+from .llm_client import litellm_chat, parse_json_object
+from .score_storage import replace_scores
+
+logger = logging.getLogger(__name__)
 
 #  Scoring weights 
 # Module 3.8  Professional Experience            60 pts
@@ -65,7 +60,7 @@ SENIORITY_MAP = {
     # junior
     "junior": 2, "jr": 2, "entry": 2, "graduate": 2,
     # mid-level
-    "engineer": 3, "developer": 3, "analyst": 3,
+    "engineer": 3, "developer": 3, "programmer": 3, "analyst": 3,
     "officer": 3, "coordinator": 3, "lecturer": 3,
     "support": 3, "executive": 3, "specialist": 3,
     # senior
@@ -79,29 +74,35 @@ SENIORITY_MAP = {
     "cto": 6, "ceo": 6, "chief": 6, "partner": 6,
 }
 
+# Short keywords that also occur inside unrelated words, such as "cto" in "instructor".
+_WHOLE_WORD_KEYWORDS = {
+    "intern":  re.compile(r"\bintern(?:ship|ee)?s?\b"),
+    "program": re.compile(r"\bprogram(?:me)?s?\b"),
+    "jr":      re.compile(r"\bjr\b"),
+    "sr":      re.compile(r"\bsr\b"),
+    "vp":      re.compile(r"\b[se]?vp\b"),
+    "cto":     re.compile(r"\bcto\b"),
+    "ceo":     re.compile(r"\bceo\b"),
+}
+
 ACADEMIC_KEYWORDS = {
     "engineering", "computer", "electrical", "software", "technology",
     "science", "it", "information", "networks", "systems", "data",
     "ai", "ml", "research",
 }
 
-GAP_JUSTIFY_KEYWORDS = {
-    "phd", "ms", "msc", "master", "bachelor", "study", "studying",
-    "research", "freelance", "consulting", "training", "sabbatical",
-    "family", "health", "startup", "entrepreneur",
-}
-
-TODAY = date.today()
-
-
 # ============================================================
 # UTILITIES
 # ============================================================
 
+def _today() -> date:
+    return date.today()
+
+
 def _to_date(val):
-    """Normalize a date string or date/datetime to a date object."""
+    """Normalize a date string or date/datetime to a date object. Missing means today."""
     if val is None:
-        return TODAY
+        return _today()
     if isinstance(val, date):
         return val if not isinstance(val, datetime) else val.date()
     if isinstance(val, str):
@@ -111,7 +112,7 @@ def _to_date(val):
                 return datetime.strptime(val, fmt).date()
             except ValueError:
                 continue
-    return TODAY
+    return _today()
 
 
 def _months(start, end):
@@ -123,82 +124,7 @@ def _months(start, end):
 
 
 # ============================================================
-# CELL 2  Data Loader
-# ============================================================
-
-def load_candidate(candidate_id: int) -> dict | None:
-    """
-    Load a candidate from the database exactly as the existing
-    pipeline does.  Returns the same dict structure your codebase
-    already produces, or None if not found.
-    """
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    try:
-        cand = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not cand:
-            return None
-        return {
-            "id": cand.id,
-            "candidate_id": cand.candidate_id,
-            "name": cand.name,
-            "email": cand.email,
-            "phone": cand.phone,
-            "education": [
-                {
-                    "id": e.id,
-                    "degree": e.degree,
-                    "degree_level": e.degree_level,
-                    "field": e.field,
-                    "institution": e.institution,
-                    "start_year": e.start_year,
-                    "end_year": e.end_year,
-                }
-                for e in cand.education
-            ],
-            "experience": [
-                {
-                    "id": ex.id,
-                    "company": ex.company,
-                    "role": ex.role,
-                    "employment_type": ex.employment_type,
-                    "start_date": ex.start_date,
-                    "end_date": ex.end_date,
-                    "description": ex.description,
-                }
-                for ex in cand.experience
-            ],
-            "skills": [
-                {"id": s.id, "skill_name": s.skill_name, "inferred": s.inferred}
-                for s in cand.skills
-            ],
-            "publications": [
-                {
-                    "id": p.id,
-                    "pub_type": p.pub_type.value if p.pub_type else None,
-                    "title": p.title,
-                    "venue": p.venue,
-                    "year": p.year,
-                    "authors": p.authors,
-                    "authorship_role": p.authorship_role.value if p.authorship_role else None,
-                    "wos_indexed": p.wos_indexed,
-                    "scopus_indexed": p.scopus_indexed,
-                    "quartile": p.quartile,
-                    "impact_factor": p.impact_factor,
-                    "journal_name": p.journal_name,
-                    "conference_name": p.conference_name,
-                }
-                for p in cand.publications
-            ],
-        }
-    finally:
-        session.close()
-
-
-# ============================================================
-# CELL 3  Timeline Analysis  (Module 3.8  sub-component i)
+# Timeline Analysis  (Module 3.8  sub-component i)
 # ============================================================
 
 def _overlaps(s1, e1, s2, e2):
@@ -206,6 +132,20 @@ def _overlaps(s1, e1, s2, e2):
     a = max(_to_date(s1), _to_date(s2))
     b = min(_to_date(e1), _to_date(e2))
     return max(0, _months(a, b))
+
+
+def _job_label(job: dict) -> str:
+    return f"{job.get('role') or '?'} @ {job.get('company') or '?'}"
+
+
+def _education_period(edu: dict) -> tuple[date, date] | None:
+    """Start and end of a degree, assuming 4 years if one end is missing."""
+    start, end = edu.get("start_year"), edu.get("end_year")
+    if not start and not end:
+        return None
+    start = start or end - 4
+    end = end or start + 4
+    return date(start, 1, 1), date(end, 12, 31)
 
 
 def analyse_timeline(experience: list, education: list) -> dict:
@@ -219,28 +159,24 @@ def analyse_timeline(experience: list, education: list) -> dict:
     edu_overlaps = []
     flags = []
 
-    #  Gap detection between jobs 
-    for i in range(len(exp_sorted) - 1):
-        cur   = exp_sorted[i]
-        nxt   = exp_sorted[i + 1]
+    dated_education = [(edu, period) for edu in education if (period := _education_period(edu))]
+
+    #  Gap detection: from the latest end so far, so a job that started earlier
+    #  but ran longer still covers the time between two shorter ones.
+    cur = exp_sorted[0] if exp_sorted else None
+    for nxt in exp_sorted[1:]:
         end   = _to_date(cur.get("end_date"))
         start = _to_date(nxt.get("start_date"))
         gap_m = _months(end, start)
         if gap_m >= 2:
-            justified = False
-            for edu in education:
-                edu_s_yr = edu.get("start_year") or (edu.get("end_year", 2000) - 4)
-                edu_e_yr = edu.get("end_year") or edu_s_yr + 4
-                edu_s = date(edu_s_yr, 1, 1)
-                edu_e = date(edu_e_yr, 12, 31)
-                if _overlaps(end, start, edu_s, edu_e) > 0:
-                    justified = True
-                    break
+            justified = any(
+                _overlaps(end, start, edu_s, edu_e) > 0 for _, (edu_s, edu_e) in dated_education
+            )
             gaps.append({
                 "period":      f"{end.strftime('%Y-%m')}  {start.strftime('%Y-%m')}",
                 "months":      gap_m,
-                "preceded_by": f"{cur['role']} @ {cur['company']}",
-                "followed_by": f"{nxt['role']} @ {nxt['company']}",
+                "preceded_by": _job_label(cur),
+                "followed_by": _job_label(nxt),
                 "justified":   justified,
             })
             if not justified and gap_m > 12:
@@ -253,6 +189,8 @@ def analyse_timeline(experience: list, education: list) -> dict:
                     f"SIGNIFICANT GAP ({gap_m}m): {end.strftime('%Y-%m')}  "
                     f"{start.strftime('%Y-%m')}"
                 )
+        if _to_date(nxt.get("end_date")) >= end:
+            cur = nxt
 
     #  Job-to-job overlap detection 
     for i in range(len(exp_sorted)):
@@ -272,22 +210,18 @@ def analyse_timeline(experience: list, education: list) -> dict:
                 if ov > 6 and not part_time:
                     concern = "concerning"
                 job_overlaps.append({
-                    "job_a":         f"{a['role']} @ {a['company']}",
-                    "job_b":         f"{b['role']} @ {b['company']}",
+                    "job_a":         _job_label(a),
+                    "job_b":         _job_label(b),
                     "months":        ov,
                     "concern_level": concern,
                 })
                 if concern == "concerning":
                     flags.append(
-                        f"JOB OVERLAP ({ov}m): '{a['role']}' and '{b['role']}'  full-time?"
+                        f"JOB OVERLAP ({ov}m): '{a.get('role') or '?'}' and '{b.get('role') or '?'}'  full-time?"
                     )
 
     #  Education vs Employment overlap 
-    for edu in education:
-        edu_s_yr = edu.get("start_year") or (edu.get("end_year", 2000) - 4)
-        edu_e_yr = edu.get("end_year") or edu_s_yr + 4
-        edu_s = date(edu_s_yr, 1, 1)
-        edu_e = date(edu_e_yr, 12, 31)
+    for edu, (edu_s, edu_e) in dated_education:
         for job in exp_sorted:
             ov = _overlaps(
                 job.get("start_date"), job.get("end_date"),
@@ -301,8 +235,8 @@ def analyse_timeline(experience: list, education: list) -> dict:
                 part_time = any(k in et for k in ["part", "research", "teaching"])
                 concern = "reasonable" if (part_time or academic_role) else "review_needed"
                 edu_overlaps.append({
-                    "edu":   f"{edu['degree']} @ {edu.get('institution', '?')} (end {edu_e_yr})",
-                    "job":   f"{job['role']} @ {job['company']}",
+                    "edu":   f"{edu.get('degree') or '?'} @ {edu.get('institution') or '?'} (end {edu_e.year})",
+                    "job":   _job_label(job),
                     "months": ov,
                     "concern_level": concern,
                 })
@@ -316,7 +250,7 @@ def analyse_timeline(experience: list, education: list) -> dict:
 
 
 # ============================================================
-# CELL 4  Career Progression  (Module 3.8  sub-component ii)
+# Career Progression  (Module 3.8  sub-component ii)
 # ============================================================
 
 def _job_seniority(role: str) -> int:
@@ -325,7 +259,8 @@ def _job_seniority(role: str) -> int:
         return 2
     r = role.lower()
     for key, lvl in sorted(SENIORITY_MAP.items(), key=lambda x: -len(x[0])):
-        if key in r:
+        pattern = _WHOLE_WORD_KEYWORDS.get(key)
+        if pattern.search(r) if pattern else key in r:
             return lvl
     return 2  # default: mid-level unknown
 
@@ -354,8 +289,8 @@ def analyse_career(experience: list) -> dict:
         tenures.append(tenure)
         seniority = _job_seniority(job.get("role", ""))
         trajectory.append({
-            "role":            job.get("role", "?"),
-            "company":         job.get("company", "?"),
+            "role":            job.get("role") or "?",
+            "company":         job.get("company") or "?",
             "seniority_level": seniority,
             "months":          tenure,
         })
@@ -410,7 +345,7 @@ def analyse_career(experience: list) -> dict:
 
 
 # ============================================================
-# CELL 5  Skill Alignment  (Module 3.9)  LLM-Powered
+# Skill Alignment  (Module 3.9)  LLM-Powered
 # ============================================================
 
 #  Pydantic Structured Output Schema 
@@ -474,30 +409,21 @@ class SkillAlignmentResult(BaseModel):
     score_reasons: SkillScoreReasons
 
 
-def _extract_json_from_response(text: str) -> str:
-    """Robustly extract JSON from LLM response with markdown fences."""
-    # Strategy 1: remove markdown fences
-    cleaned = re.sub(
-        r"^```json\s*|^```\s*|```\s*$", "", text, flags=re.MULTILINE
-    ).strip()
-
-    if cleaned.startswith("{"):
-        return cleaned
-
-    # Strategy 2: find outermost JSON object
-    start = text.find("{")
-    end   = text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        return text[start : end + 1]
-
-    return cleaned
+def _skills_not_scored(reason: str) -> dict:
+    return {
+        "applicable": False,
+        "reason": reason,
+        "skill_details": [],
+        "strong_count": 0, "partial_count": 0,
+        "weak_count": 0, "unsupported_count": 0,
+    }
 
 
 def analyse_skills(
     skills: list,
     experience: list,
     publications: list,
-) -> dict | None:
+) -> dict:
     """
     LLM-powered skill alignment (Module 3.9).
     One structured LLM call evaluates ALL explicit skills at once.
@@ -506,6 +432,7 @@ def analyse_skills(
     -------
     {
       "applicable": bool,
+      "failed":     True,   # only when the LLM call failed
       "reason":     str,
       "skill_details": [ { skill, evidence_strength, exp_match_count,
                            pub_match_count, source_diversity, reasoning,
@@ -520,27 +447,15 @@ def analyse_skills(
     """
     #  Guard: no skills 
     if not skills:
-        return {
-            "applicable": False,
-            "reason": "No skills listed in CV.",
-            "skill_details": [],
-            "strong_count": 0, "partial_count": 0,
-            "weak_count": 0, "unsupported_count": 0,
-        }
+        return _skills_not_scored("No skills listed in CV.")
 
     #  Guard: all inferred  skip module 
     all_inferred = all(s.get("inferred", False) for s in skills)
     if all_inferred:
-        return {
-            "applicable": False,
-            "reason": (
-                "All skills are LLM-inferred (inferred=True). "
-                "Module 3.9 not scored  explicit skill claims required."
-            ),
-            "skill_details": [],
-            "strong_count": 0, "partial_count": 0,
-            "weak_count": 0, "unsupported_count": 0,
-        }
+        return _skills_not_scored(
+            "All skills are LLM-inferred (inferred=True). "
+            "Module 3.9 not scored  explicit skill claims required."
+        )
 
     explicit_skills = [s for s in skills if not s.get("inferred", False)]
 
@@ -646,23 +561,12 @@ REQUIRED JSON OUTPUT (return ONLY valid JSON, no markdown, no preamble):
 Return {len(explicit_skills)} entries  one per skill above."""
 
     #  Single LLM call 
-    print(f"     Evaluating {len(explicit_skills)} skill(s) with LLM...")
     try:
-        result_raw = litellm_chat(prompt)
-        content_llm = result_raw.content
-        
-        # Robustly extract JSON
-        json_str = _extract_json_from_response(content_llm)
-        result = SkillAlignmentResult.model_validate_json(json_str)
-    except Exception as e:
-        print(f"      LLM skill evaluation failed: {e}")
-        return {
-            "applicable": False,
-            "reason": f"LLM evaluation failed: {str(e)}",
-            "skill_details": [],
-            "strong_count": 0, "partial_count": 0,
-            "weak_count": 0, "unsupported_count": 0,
-        }
+        reply = litellm_chat(prompt).content
+        result = SkillAlignmentResult.model_validate(parse_json_object(reply))
+    except (RuntimeError, ValueError) as exc:
+        logger.warning("Skill evaluation failed: %s", type(exc).__name__)
+        return {**_skills_not_scored("LLM evaluation failed, skills were not scored."), "failed": True}
 
     #  Convert Pydantic  plain dict for rest of pipeline 
     skill_details_dict = []
@@ -708,10 +612,11 @@ Return {len(explicit_skills)} entries  one per skill above."""
 
 
 # ============================================================
-# CELL 6  Scoring Engine
+# Scoring Engine
 # ============================================================
 
 def _grade(score: float) -> str:
+    """Grade for a score out of 100."""
     if score >= 85: return "STRONG"
     if score >= 70: return "GOOD"
     if score >= 55: return "SATISFACTORY"
@@ -941,149 +846,8 @@ def combine_scores(s38: dict, s39: dict) -> dict:
 
 
 # ============================================================
-# CELL 7  Report Printer & Email Generator
+# Inquiry Email
 # ============================================================
-
-_BAR_WIDTH = 16
-
-def _bar(score, max_score):
-    filled = round(_BAR_WIDTH * score / max_score) if max_score else 0
-    return "█" * filled + "░" * (_BAR_WIDTH - filled)
-
-def _pct(score, max_score):
-    return f"{100*score/max_score:.1f}%" if max_score else "N/A"
-
-
-def print_experience_report(
-    name: str,
-    s38: dict,
-    s39: dict,
-    combined: dict,
-    timeline: dict,
-    career: dict,
-    skill_analysis: dict,
-):
-    W    = WEIGHTS
-    sc38 = s38["scores"]
-    sc39 = s39.get("scores", {})
-    sep  = "═" * 60
-    dash = "─" * 60
-
-    print(f"\n{sep}")
-    print(f"  PROFESSIONAL EXPERIENCE & SKILL ALIGNMENT REPORT")
-    print(f"  {name}")
-    print(f"{sep}\n")
-
-    #  Module 3.8 
-    print("   MODULE 3.8  Professional Experience \n")
-    print(f"  {'Timeline Consistency':30s} "
-          f"{sc38['gap_detection']+sc38['overlap_analysis']+sc38['gap_justification']:5.1f} / "
-          f"{W['gap_detection']+W['overlap_analysis']+W['gap_justification']}")
-    print(f"    Gap Detection           {sc38['gap_detection']:5.1f} / {W['gap_detection']}   "
-          f"[{_bar(sc38['gap_detection'],    W['gap_detection'])}]  "
-          f"{_pct(sc38['gap_detection'],    W['gap_detection'])}")
-    print(f"    Overlap Analysis        {sc38['overlap_analysis']:5.1f} / {W['overlap_analysis']}   "
-          f"[{_bar(sc38['overlap_analysis'], W['overlap_analysis'])}]  "
-          f"{_pct(sc38['overlap_analysis'], W['overlap_analysis'])}")
-    print(f"    Gap Justification       {sc38['gap_justification']:5.1f} / {W['gap_justification']}   "
-          f"[{_bar(sc38['gap_justification'],W['gap_justification'])}]  "
-          f"{_pct(sc38['gap_justification'],W['gap_justification'])}")
-    print()
-    print(f"  {'Career Progression':30s} "
-          f"{sc38['role_seniority']+sc38['tenure_consistency']+sc38['domain_continuity']:5.1f} / "
-          f"{W['role_seniority']+W['tenure_consistency']+W['domain_continuity']}")
-    print(f"    Role Seniority          {sc38['role_seniority']:5.1f} / {W['role_seniority']}   "
-          f"[{_bar(sc38['role_seniority'],    W['role_seniority'])}]  "
-          f"{_pct(sc38['role_seniority'],    W['role_seniority'])}")
-    print(f"    Tenure Consistency      {sc38['tenure_consistency']:5.1f} / {W['tenure_consistency']}    "
-          f"[{_bar(sc38['tenure_consistency'],W['tenure_consistency'])}]  "
-          f"{_pct(sc38['tenure_consistency'],W['tenure_consistency'])}")
-    print(f"    Domain Continuity       {sc38['domain_continuity']:5.1f} / {W['domain_continuity']}    "
-          f"[{_bar(sc38['domain_continuity'], W['domain_continuity'])}]  "
-          f"{_pct(sc38['domain_continuity'], W['domain_continuity'])}")
-    print()
-    print(f"  {'Data Quality Bonus':30s} {sc38['data_quality']:5.1f} / {W['data_quality']}")
-    print(f"{dash}")
-    print(f"  {'Module 3.8 Total':30s} {s38['raw']:5.1f} / {MAX_38}")
-    print()
-
-    #  Module 3.9 
-    if s39.get("applicable"):
-        print("   MODULE 3.9  Skill Alignment \n")
-        print(f"    Skill-to-Experience     {sc39['skill_experience']:5.1f} / {W['skill_experience']}   "
-              f"[{_bar(sc39['skill_experience'],  W['skill_experience'])}]  "
-              f"{_pct(sc39['skill_experience'],  W['skill_experience'])}")
-        print(f"    Skill-to-Publication    {sc39['skill_publication']:5.1f} / {W['skill_publication']}   "
-              f"[{_bar(sc39['skill_publication'], W['skill_publication'])}]  "
-              f"{_pct(sc39['skill_publication'], W['skill_publication'])}")
-        print(f"    Skill Consistency       {sc39['skill_consistency']:5.1f} / {W['skill_consistency']}   "
-              f"[{_bar(sc39['skill_consistency'], W['skill_consistency'])}]  "
-              f"{_pct(sc39['skill_consistency'], W['skill_consistency'])}")
-        print(f"{dash}")
-        print(f"  {'Module 3.9 Total':30s} {s39['raw']:5.1f} / {MAX_39}")
-    else:
-        print(f"   MODULE 3.9  Skill Alignment  N/A")
-        print(f"    {s39.get('reason', '')}")
-    print()
-
-    #  Final 
-    print(f"{sep}")
-    print(f"  FINAL SCORE   {combined['final_score']:6.1f} / 100   {combined['grade']}")
-    if combined.get("note"):
-        print(f"  Note: {combined['note']}")
-    print(f"{sep}\n")
-
-    #  Component Reasons 
-    print(f"  COMPONENT REASONS")
-    print(f"{dash}")
-    for key, reason in s38["reasons"].items():
-        print(f"  [{key}]")
-        print(f"     {reason}")
-    if s39.get("applicable"):
-        for key, reason in s39.get("reasons", {}).items():
-            print(f"  [{key}]")
-            print(f"     {reason}")
-    print()
-
-    #  Career trajectory 
-    print(f"  CAREER TRAJECTORY")
-    print(f"{dash}")
-    traj = career["seniority_trajectory"]
-    if traj:
-        for t in traj:
-            bar = "█" * t["seniority_level"] + "░" * (6 - t["seniority_level"])
-            print(f"  [{bar}] L{t['seniority_level']}  "
-                  f"{t['role'][:35]:35s} @ {t['company'][:25]:25s} ({t['months']}m)")
-    print(f"  Trend: {career['seniority_trend'].upper()} | "
-          f"Avg tenure: {career['avg_tenure_months']:.0f}m | "
-          f"Domain: {career['domain_continuity'].upper()}")
-    for note in career.get("notes", []):
-        print(f"    {note}")
-    print()
-
-    #  Timeline flags 
-    if timeline["flags"]:
-        print(f"  TIMELINE FLAGS")
-        print(f"{dash}")
-        for flag in timeline["flags"]:
-            print(f"    {flag}")
-        print()
-
-    #  Skill evidence breakdown 
-    if s39.get("applicable") and skill_analysis and skill_analysis.get("skill_details"):
-        print(f"  SKILL EVIDENCE BREAKDOWN")
-        print(f"{dash}")
-        for d in skill_analysis["skill_details"]:
-            icon = {
-                "STRONG": "✓", "PARTIAL": "◐", "WEAK": "◑", "UNSUPPORTED": "✗"
-            }.get(d["evidence_strength"], "?")
-            print(f"  {icon} {d['skill']:<30s}  [{d['evidence_strength']:<11s}]  "
-                  f"exp:{d['exp_match_count']}  pub:{d['pub_match_count']}")
-            print(f"       {d['reasoning']}")
-        print()
-
-    print(f"{sep}\n")
-
 
 def generate_inquiry_email(
     name: str,
@@ -1169,211 +933,77 @@ CV Assessment Team
 
 
 # ============================================================
-# CELL 8  Main Runner
+# Main Runner
 # ============================================================
 
-def run_candidate(candidate_id: int = None, data: dict = None) -> dict:
-    """
-    Full pipeline: load  analyse  score  report  email.
+def score_experience_and_skills(candidate: dict) -> dict:
+    """Analyse and score one candidate loaded by cv_storage.load_candidate."""
+    experience = candidate["experience"]
+    education  = candidate["education"]
 
-    Parameters
-    ----------
-    candidate_id : int, optional   Load from DB when provided.
-    data         : dict, optional  Use pre-loaded dict directly.
-    """
-    #  Step 1: Load 
-    if data:
-        candidate = data
-    elif candidate_id is not None:
-        print(f"   Loading candidate {candidate_id} from database...")
-        candidate = load_candidate(candidate_id)
-        if not candidate:
-            print(f"     Candidate {candidate_id} not found.")
-            return {}
-    else:
-        raise ValueError("Provide candidate_id or data=")
+    timeline       = analyse_timeline(experience, education)
+    career         = analyse_career(experience)
+    skill_analysis = analyse_skills(candidate["skills"], experience, candidate["publications"])
 
-    name       = candidate.get("name", "Unknown")
-    email      = candidate.get("email")
-    experience = candidate.get("experience", [])
-    education  = candidate.get("education", [])
-    skills     = candidate.get("skills", [])
-    pubs       = candidate.get("publications", [])
-
-    print(f"     Experience: {len(experience)} | Education: {len(education)} | "
-          f"Skills: {len(skills)} | Publications: {len(pubs)}")
-
-    #  Step 2: Analyse timeline 
-    print(f"     Timeline analysis...")
-    timeline = analyse_timeline(experience, education)
-
-    #  Step 3: Analyse career 
-    print(f"     Career analysis...")
-    career = analyse_career(experience)
-
-    #  Step 4: Analyse skills (LLM call happens here) 
-    print(f"     Skill alignment analysis...")
-    skill_analysis = analyse_skills(skills, experience, pubs)
-
-    #  Step 5: Score 
-    print(f"     Computing scores...")
-    s38      = score_38(timeline, career, experience, education)
-    s39      = score_39(skill_analysis)
-    combined = combine_scores(s38, s39)
-
-    #  Step 6: Print report 
-    print_experience_report(name, s38, s39, combined, timeline, career, skill_analysis)
-
-    #  Step 7: Email (if needed) 
-    email_draft = generate_inquiry_email(name, email, timeline, career, skill_analysis)
-    if email_draft:
-        print("═" * 60)
-        print("  DRAFT INQUIRY EMAIL")
-        print("═" * 60)
-        print(email_draft)
-    else:
-        print("   No inquiry email needed  all timeline data is clear.\n")
+    s38 = score_38(timeline, career, experience, education)
+    s39 = score_39(skill_analysis)
 
     return {
-        "candidate":      candidate,
         "timeline":       timeline,
         "career":         career,
         "skill_analysis": skill_analysis,
         "score_38":       s38,
         "score_39":       s39,
-        "combined":       combined,
-        "email_draft":    email_draft,
+        "combined":       combine_scores(s38, s39),
+        "email_draft":    generate_inquiry_email(
+            candidate["name"] or "Candidate", candidate["email"], timeline, career, skill_analysis
+        ),
     }
 
 
-# ============================================================
-# DATABASE SAVE FUNCTIONS (Modules 3.8 & 3.9)
-# ============================================================
+def save_experience_and_skill_scores(candidate_id: int, result: dict) -> None:
+    """Replace the candidate's stored module 3.8 and 3.9 scores with this result."""
+    timeline, career, skills = result["timeline"], result["career"], result["skill_analysis"]
+    s38, s39 = result["score_38"], result["score_39"]
 
-def save_professional_experience_score(candidate_id: int, result: dict) -> bool:
-    """
-    Save Module 3.8 (Professional Experience) analysis results to the database.
-    """
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    try:
-        candidate = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not candidate:
-            print(f"      Candidate {candidate_id} not found.")
-            return False
-
-        timeline  = result.get("timeline", {})
-        career    = result.get("career", {})
-        score_38  = result.get("score_38", {})
-
-        scores    = score_38.get("scores", {})
-        reasons   = score_38.get("reasons", {})
-        raw       = score_38.get("raw", 0)
-
-        pe_score = ProfessionalExperienceScore(
+    replace_scores(
+        candidate_id,
+        ProfessionalExperienceScore(
             candidate_id=candidate_id,
-            gap_detection_score=scores.get("gap_detection", 0),
-            overlap_analysis_score=scores.get("overlap_analysis", 0),
-            gap_justification_score=scores.get("gap_justification", 0),
-            role_seniority_score=scores.get("role_seniority", 0),
-            tenure_consistency_score=scores.get("tenure_consistency", 0),
-            domain_continuity_score=scores.get("domain_continuity", 0),
-            data_quality_bonus=scores.get("data_quality", 0),
-            raw_score=raw,
-            grade=_grade(raw),
-            gaps=json.dumps(timeline.get("gaps", []), default=str),
-            job_overlaps=json.dumps(timeline.get("job_overlaps", []), default=str),
-            edu_overlaps=json.dumps(timeline.get("edu_overlaps", []), default=str),
-            flags=json.dumps(timeline.get("flags", []), default=str),
-            seniority_trajectory=json.dumps(career.get("seniority_trajectory", []), default=str),
-            seniority_trend=career.get("seniority_trend", "flat"),
-            avg_tenure_months=career.get("avg_tenure_months", 0),
-            total_experience_months=career.get("total_experience_months", 0),
-            domain_continuity=career.get("domain_continuity", "weak"),
-            career_notes=json.dumps(career.get("notes", []), default=str),
-            created_at=datetime.utcnow(),
-        )
-
-        session.add(pe_score)
-        session.commit()
-        print(f"     Module 3.8 saved ({raw}/60)")
-        return True
-
-    except Exception as e:
-        session.rollback()
-        print(f"      Error saving Module 3.8: {e}")
-        return False
-    finally:
-        session.close()
-
-
-def save_skill_alignment_score(candidate_id: int, result: dict) -> bool:
-    """
-    Save Module 3.9 (Skill Alignment) analysis results to the database.
-    """
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    try:
-        candidate = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not candidate:
-            print(f"      Candidate {candidate_id} not found.")
-            return False
-
-        skill_analysis = result.get("skill_analysis", {})
-        score_39       = result.get("score_39", {})
-
-        applicable = score_39.get("applicable", False)
-        reason     = score_39.get("reason", "")
-        scores     = score_39.get("scores", {})
-        reasons    = score_39.get("reasons", {})
-        raw        = score_39.get("raw", 0)
-
-        skill_details = skill_analysis.get("skill_details", [])
-        total_skills  = len(skill_details)
-        strong_count  = skill_analysis.get("strong_count", 0)
-        partial_count = skill_analysis.get("partial_count", 0)
-        weak_count    = skill_analysis.get("weak_count", 0)
-        unsupported_count = skill_analysis.get("unsupported_count", 0)
-
-        skill_score = SkillAlignmentScore(
+            gap_detection_score=s38["scores"]["gap_detection"],
+            overlap_analysis_score=s38["scores"]["overlap_analysis"],
+            gap_justification_score=s38["scores"]["gap_justification"],
+            role_seniority_score=s38["scores"]["role_seniority"],
+            tenure_consistency_score=s38["scores"]["tenure_consistency"],
+            domain_continuity_score=s38["scores"]["domain_continuity"],
+            data_quality_bonus=s38["scores"]["data_quality"],
+            raw_score=s38["raw"],
+            grade=_grade(s38["raw"] / MAX_38 * 100),
+            gaps=json.dumps(timeline["gaps"]),
+            job_overlaps=json.dumps(timeline["job_overlaps"]),
+            edu_overlaps=json.dumps(timeline["edu_overlaps"]),
+            flags=json.dumps(timeline["flags"]),
+            seniority_trajectory=json.dumps(career["seniority_trajectory"]),
+            seniority_trend=career["seniority_trend"],
+            avg_tenure_months=career["avg_tenure_months"],
+            total_experience_months=career["total_experience_months"],
+            domain_continuity=career["domain_continuity"],
+            career_notes=json.dumps(career["notes"]),
+        ),
+        SkillAlignmentScore(
             candidate_id=candidate_id,
-            applicable=applicable,
-            applicability_reason=reason,
-            skill_experience_score=scores.get("skill_experience", 0),
-            skill_publication_score=scores.get("skill_publication", 0),
-            skill_consistency_score=scores.get("skill_consistency", 0),
-            raw_score=raw,
-            grade=_grade(raw),
-            skill_details=json.dumps(skill_details, default=str),
-            total_skills_evaluated=total_skills,
-            strong_count=strong_count,
-            partial_count=partial_count,
-            weak_count=weak_count,
-            unsupported_count=unsupported_count,
-            created_at=datetime.utcnow(),
-        )
-
-        session.add(skill_score)
-        session.commit()
-        print(f"     Module 3.9 saved ({'N/A' if not applicable else f'{raw}/40'})")
-        return True
-
-    except Exception as e:
-        session.rollback()
-        print(f"      Error saving Module 3.9: {e}")
-        return False
-    finally:
-        session.close()
-
-
-def save_professional_and_skill_scores(candidate_id: int, result: dict) -> bool:
-    """
-    Convenience function to save both Module 3.8 and 3.9 scores.
-    """
-    success_38 = save_professional_experience_score(candidate_id, result)
-    success_39 = save_skill_alignment_score(candidate_id, result)
-    return success_38 and success_39
+            applicable=s39["applicable"],
+            applicability_reason=s39["reason"],
+            skill_experience_score=s39["scores"]["skill_experience"],
+            skill_publication_score=s39["scores"]["skill_publication"],
+            skill_consistency_score=s39["scores"]["skill_consistency"],
+            raw_score=s39["raw"],
+            grade=_grade(s39["raw"] / MAX_39 * 100),
+            skill_details=json.dumps(skills["skill_details"]),
+            total_skills_evaluated=len(skills["skill_details"]),
+            strong_count=skills["strong_count"],
+            partial_count=skills["partial_count"],
+            weak_count=skills["weak_count"],
+            unsupported_count=skills["unsupported_count"],
+        ),
+    )

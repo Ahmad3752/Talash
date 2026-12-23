@@ -1,80 +1,58 @@
-"""
-Email utility for sending recommendation emails to candidates.
-Uses SMTP configured via environment variables.
-"""
+"""Recommendation emails, sent over SMTP."""
 
+import logging
+import re
 import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from typing import Optional
-import os
-from dotenv import load_dotenv
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr
+from html import escape
 
-load_dotenv()
+from ..settings import get_settings
 
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SMTP_USERNAME = os.getenv("EMAIL_USER")
-SMTP_PASSWORD = os.getenv("EMAIL_PASSWORD")
-SENDER_EMAIL = os.getenv("SENDER_EMAIL", SMTP_USERNAME)
-SENDER_NAME = os.getenv("SENDER_NAME", "TALASH System")
-SMTP_TIMEOUT_SECONDS = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
+logger = logging.getLogger(__name__)
+
+_SINGLE_ADDRESS = re.compile(r"[^@\s,;<>\"]+@[^@\s,;<>\"]+\.[^@\s,;<>\"]+")
 
 
 def send_email(to_email: str, subject: str, html_body: str) -> dict:
     """
     Send an HTML email via SMTP.
 
-    Args:
-        to_email: Recipient email address
-        subject: Email subject line
-        html_body: HTML email body content
-
     Returns:
         {"success": True} on success
-        {"success": False, "error": "..."} on failure
+        {"success": False, "error": "..."} on failure. The error is safe to show.
     """
+    settings = get_settings()
+    if not settings.smtp_username or not settings.smtp_password:
+        return {"success": False, "error": "SMTP credentials not configured in environment variables"}
+    if not to_email:
+        return {"success": False, "error": "Recipient email address is required"}
+    # The address comes from the CV, so it may be anything, including a list.
+    if not _SINGLE_ADDRESS.fullmatch(to_email):
+        return {"success": False, "error": "The recipient email address is not valid"}
+
+    message = EmailMessage()
+    message["Subject"] = " ".join(subject.split())  # a line break would start a new header
+    message["From"] = formataddr((settings.sender_name, settings.sender_email))
+    message["To"] = to_email
+    message.set_content(html_body, subtype="html")
+
     try:
-        if not SMTP_USERNAME or not SMTP_PASSWORD:
-            return {
-                "success": False,
-                "error": "SMTP credentials not configured in environment variables"
-            }
+        with smtplib.SMTP(
+            settings.smtp_server, settings.smtp_port, timeout=settings.smtp_timeout_seconds
+        ) as server:
+            server.starttls(context=ssl.create_default_context())
+            server.login(settings.smtp_username, settings.smtp_password)
+            server.send_message(message)
+    except smtplib.SMTPAuthenticationError:
+        logger.error("The SMTP server rejected the configured login")
+        return {"success": False, "error": "The mail server rejected the configured login"}
+    except (smtplib.SMTPException, OSError) as exc:
+        logger.error("Sending an email failed: %s", type(exc).__name__)
+        return {"success": False, "error": "The email could not be sent"}
 
-        if not to_email:
-            return {
-                "success": False,
-                "error": "Recipient email address is required"
-            }
-
-        # Create message
-        message = MIMEMultipart("alternative")
-        message["Subject"] = subject
-        message["From"] = f"{SENDER_NAME} <{SENDER_EMAIL}>"
-        message["To"] = to_email
-
-        # Attach HTML body
-        html_part = MIMEText(html_body, "html")
-        message.attach(html_part)
-
-        # Send via SMTP
-        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=SMTP_TIMEOUT_SECONDS) as server:
-            server.starttls()
-            server.login(SMTP_USERNAME, SMTP_PASSWORD)
-            server.sendmail(SENDER_EMAIL, to_email, message.as_string())
-
-        return {"success": True}
-
-    except smtplib.SMTPException as e:
-        return {
-            "success": False,
-            "error": f"SMTP error: {str(e)}"
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "error": f"Failed to send email: {str(e)}"
-        }
+    return {"success": True}
 
 
 def build_recommendation_email_html(
@@ -97,12 +75,14 @@ def build_recommendation_email_html(
     Returns:
         HTML string for email body
     """
+    candidate_name = escape(candidate_name)
+    grade = escape((overall_grade or "N/A").upper())
+
     recommendations_section = ""
-    recommendations_html = ""
     if recommendations:
         recommendations_html = "<ol style='margin: 15px 0; padding-left: 25px;'>"
-        for i, rec in enumerate(recommendations, 1):
-            recommendations_html += f"<li style='margin-bottom: 10px; line-height: 1.5;'>{rec}</li>"
+        for rec in recommendations:
+            recommendations_html += f"<li style='margin-bottom: 10px; line-height: 1.5;'>{escape(rec)}</li>"
         recommendations_html += "</ol>"
         recommendations_section = (
             '<div class="section">'
@@ -116,9 +96,9 @@ def build_recommendation_email_html(
         "GOOD": "#10b981",
         "SATISFACTORY": "#f59e0b",
         "WEAK": "#ef4444"
-    }.get((overall_grade or "").upper(), "#00e5cc")
+    }.get(grade, "#00e5cc")
 
-    html_body = f"""
+    return f"""
     <!DOCTYPE html>
     <html>
     <head>
@@ -236,7 +216,7 @@ def build_recommendation_email_html(
                     </div>
                     <div class="score-item">
                         <div class="score-label">Overall Grade</div>
-                        <div class="score-value">{(overall_grade or "N/A").upper()}</div>
+                        <div class="score-value">{grade}</div>
                     </div>
                 </div>
             </div>
@@ -245,7 +225,7 @@ def build_recommendation_email_html(
 
             <div class="section">
                 <h2 class="section-title">📝 Assessment Summary</h2>
-                <p>{summary_interpretation}</p>
+                <p>{escape(summary_interpretation)}</p>
             </div>
 
             <p>
@@ -265,5 +245,3 @@ def build_recommendation_email_html(
     </body>
     </html>
     """
-
-    return html_body

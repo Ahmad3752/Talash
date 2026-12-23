@@ -1,43 +1,16 @@
-# ============================================================
-# tvs_ccs_score.py
-# Complete module for Module 3.6 (Topic Variability)
-# and Module 3.7 (Co-author Collaboration) analysis
-#
-# IMPORTANT: These modules are INFORMATIONAL (not scored)
-# They produce structured output ready for:
-#   - Display in research profile report
-#   - Database storage
-#   - Integration into final evaluation pipeline
-# ============================================================
+"""Module 3.6 (topic variability) and module 3.7 (co-author collaboration) analysis."""
 
-import asyncio
 import json
-from datetime import datetime
-from collections import Counter
+import logging
 import re
-import os
 
 from pydantic import BaseModel, Field
 
-from dotenv import load_dotenv
+from .db_models import CoauthorAnalysisScore, TopicVariabilityScore
+from .llm_client import litellm_chat, parse_json_object
+from .score_storage import replace_scores
 
-from .db_models import Candidate, TopicVariabilityScore, CoauthorAnalysisScore
-
-load_dotenv()
-
-from .llm_client import litellm_chat
-
-#  Separator helpers 
-SEP  = "═" * 60
-DASH = "─" * 60
-BAR_WIDTH = 16
-
-def _bar(score, max_score):
-    filled = round(BAR_WIDTH * score / max_score) if max_score else 0
-    return "█" * filled + "░" * (BAR_WIDTH - filled)
-
-def _pct(score, max_score):
-    return f"{100 * score / max_score:.1f}%" if max_score else "N/A"
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -90,34 +63,18 @@ class TopicVariabilityResult(BaseModel):
     )
 
 
-def _extract_json_from_response(text: str) -> str:
-    """
-    Robustly extract a JSON object from an LLM response that may contain
-    markdown fences, prose headers, or plain text before/after the JSON.
-
-    Strategy order:
-      1. Strip ```json ... ``` or ``` ... ``` fences.
-      2. If the result starts with '{', use it directly.
-      3. Otherwise, find the first '{' and last '}' in the original text
-         and extract the substring (handles prose preambles like **Themes:**).
-      4. Return whatever we have so Pydantic can report a useful error.
-    """
-    # Strategy 1: remove markdown fences
-    cleaned = re.sub(
-        r"^```json\s*|^```\s*|```\s*$", "", text, flags=re.MULTILINE
-    ).strip()
-
-    if cleaned.startswith("{"):
-        return cleaned
-
-    # Strategy 2: find outermost JSON object in the raw text
-    start = text.find("{")
-    end   = text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        return text[start : end + 1]
-
-    # Strategy 3: give back the cleaned text and let Pydantic error
-    return cleaned
+def _topics_not_scored(reason: str) -> dict:
+    return {
+        "applicable": False,
+        "reason": reason,
+        "themes": [],
+        "dominant_theme": None,
+        "diversity_score": None,
+        "focus_type": None,
+        "topic_trend": None,
+        "trend_explanation": None,
+        "overall_interpretation": None,
+    }
 
 
 def analyse_topic_variability(publications: list) -> dict:
@@ -130,17 +87,7 @@ def analyse_topic_variability(publications: list) -> dict:
     
     #  Guard: no publications 
     if not publications:
-        return {
-            "applicable": False,
-            "reason": "No publications found — topic variability cannot be assessed.",
-            "themes": [],
-            "dominant_theme": None,
-            "diversity_score": None,
-            "focus_type": None,
-            "topic_trend": None,
-            "trend_explanation": None,
-            "overall_interpretation": None,
-        }
+        return _topics_not_scored("No publications found — topic variability cannot be assessed.")
 
     #  Guard: only 1 publication 
     if len(publications) == 1:
@@ -158,6 +105,7 @@ def analyse_topic_variability(publications: list) -> dict:
                 "analysis can be performed. Future publications will determine "
                 "whether the candidate is a specialist or generalist."
             ),
+            "_meta": {"total_publications": 1},
         }
 
     #  Build prompt 
@@ -236,29 +184,12 @@ PUBLICATIONS  ({len(publications)} total)
 Remember: respond with ONLY the JSON object above. Nothing else.
 """
 
-    print(f"     [3.6] Calling LLM to cluster {len(publications)} publication(s)...")
     try:
-        result_raw  = litellm_chat(prompt)
-        content_llm = result_raw.content
-
-        # Robustly extract JSON from whatever the LLM returned
-        json_str = _extract_json_from_response(content_llm)
-
-        result = TopicVariabilityResult.model_validate_json(json_str)
-
-    except Exception as e:
-        print(f"      LLM topic analysis failed: {e}")
-        return {
-            "applicable": False,
-            "reason": f"LLM evaluation failed: {str(e)}",
-            "themes": [],
-            "dominant_theme": None,
-            "diversity_score": None,
-            "focus_type": None,
-            "topic_trend": None,
-            "trend_explanation": None,
-            "overall_interpretation": None,
-        }
+        reply = litellm_chat(prompt).content
+        result = TopicVariabilityResult.model_validate(parse_json_object(reply))
+    except (RuntimeError, ValueError) as exc:
+        logger.warning("Topic analysis failed: %s", type(exc).__name__)
+        return {**_topics_not_scored("LLM evaluation failed, topics were not scored."), "failed": True}
 
     #  Validate paper_ids coverage 
     all_pub_ids   = {pub["id"] for pub in publications}
@@ -291,7 +222,7 @@ Remember: respond with ONLY the JSON object above. Nothing else.
         "reason":                 f"{len(publications)} publication(s) analysed.",
         "themes":                 themes_list,
         "dominant_theme":         result.dominant_theme,
-        "diversity_score":        round(result.diversity_score, 1),
+        "diversity_score":        round(min(10.0, max(0.0, result.diversity_score)), 1),
         "focus_type":             result.focus_type,
         "topic_trend":            result.topic_trend.trend,
         "trend_explanation":      result.topic_trend.explanation,
@@ -312,7 +243,6 @@ Remember: respond with ONLY the JSON object above. Nothing else.
 
 def _normalise_name(raw: str) -> str:
     """Normalise an author name string to canonical form."""
-    # FIX: Guard against None input
     if raw is None:
         return ""
 
@@ -388,8 +318,8 @@ _INTL_INDICATORS = [
 
 def _detect_international(coauthor_names: list[str]) -> bool:
     """Rough heuristic: does co-author list suggest international collaboration?"""
-    combined = " ".join(coauthor_names).lower()
-    return any(indicator in combined for indicator in _INTL_INDICATORS)
+    name_parts = {part for name in coauthor_names for part in name.lower().split()}
+    return not name_parts.isdisjoint(_INTL_INDICATORS)
 
 
 def _hhi_diversity(freq_dict: dict) -> float:
@@ -483,6 +413,26 @@ def _interpret_collaboration(
     return " ".join(parts)
 
 
+def _coauthors_not_scored(reason: str, interpretation: str) -> dict:
+    return {
+        "applicable": False,
+        "reason": reason,
+        "unique_coauthors": 0,
+        "total_collaborations": 0,
+        "solo_papers": 0,
+        "avg_authors_per_paper": 0.0,
+        "max_authors_in_one_paper": 0,
+        "top_collaborators": [],
+        "recurring_collaborators": 0,
+        "collaboration_style": None,
+        "network_diversity_score": 0.0,
+        "collaboration_type": None,
+        "international_flag": False,
+        "interpretation": interpretation,
+        "_meta": {},
+    }
+
+
 def analyse_coauthors(publications: list, candidate_name: str) -> dict:
     """
     Module 3.7  Co-author Collaboration Analysis.
@@ -490,45 +440,16 @@ def analyse_coauthors(publications: list, candidate_name: str) -> dict:
     Parses co-author lists and computes network-level collaboration statistics.
     """
 
-    # FIX: Guard against None or empty candidate name
     if not candidate_name or not str(candidate_name).strip():
-        return {
-            "applicable": False,
-            "reason": "Candidate name is missing — collaboration analysis cannot be assessed.",
-            "unique_coauthors": 0,
-            "total_collaborations": 0,
-            "solo_papers": 0,
-            "avg_authors_per_paper": 0.0,
-            "max_authors_in_one_paper": 0,
-            "top_collaborators": [],
-            "recurring_collaborators": 0,
-            "collaboration_style": None,
-            "network_diversity_score": 0.0,
-            "collaboration_type": None,
-            "international_flag": False,
-            "interpretation": "No candidate name provided.",
-            "_meta": {},
-        }
+        return _coauthors_not_scored(
+            "Candidate name is missing — collaboration analysis cannot be assessed.", "No candidate name provided."
+        )
 
     #  Guard: no publications 
     if not publications:
-        return {
-            "applicable": False,
-            "reason": "No publications found — collaboration analysis cannot be assessed.",
-            "unique_coauthors": 0,
-            "total_collaborations": 0,
-            "solo_papers": 0,
-            "avg_authors_per_paper": 0.0,
-            "max_authors_in_one_paper": 0,
-            "top_collaborators": [],
-            "recurring_collaborators": 0,
-            "collaboration_style": None,
-            "network_diversity_score": 0.0,
-            "collaboration_type": None,
-            "international_flag": False,
-            "interpretation": "No publications to analyse.",
-            "_meta": {},
-        }
+        return _coauthors_not_scored(
+            "No publications found — collaboration analysis cannot be assessed.", "No publications to analyse."
+        )
 
     #  Core data structures 
     coauthor_freq: dict[str, int] = {}
@@ -637,359 +558,58 @@ def analyse_coauthors(publications: list, candidate_name: str) -> dict:
     }
 
 
-# ============================================================
-# REPORT PRINTERS (3.6 & 3.7)
-# ============================================================
-
-def print_topic_variability_report(topic: dict):
-    """Print the Module 3.6 section of the research report."""
-
-    print(f"\n{SEP}")
-    print(f"  MODULE 3.6  Topic Variability Analysis")
-    print(f"{SEP}\n")
-
-    if not topic.get("applicable"):
-        print(f"    Not applicable: {topic.get('reason', 'N/A')}")
-        print()
-        return
-
-    if not topic.get("themes"):
-        print(f"    {topic.get('reason', 'Insufficient data for theme clustering.')}")
-        print()
-        return
-
-    div_score  = topic["diversity_score"]
-    focus_type = topic["focus_type"].replace("_", " ").title()
-    bar        = _bar(div_score, 10.0)
-
-    print(f"  Diversity Score         {div_score:5.1f} / 10.0  [{bar}]  {_pct(div_score, 10.0)}")
-    print(f"  Focus Type              {focus_type}")
-    print(f"  Dominant Theme          {topic['dominant_theme']}")
-    print()
-
-    print(f"  RESEARCH THEME BREAKDOWN")
-    print(f"{DASH}")
-    print(f"  {'Theme':<35s}  Papers  %      Bar")
-    print(f"  {'─'*35}      ")
-
-    for theme in topic["themes"]:
-        theme_bar = _bar(theme["percentage"], 100.0)
-        print(
-            f"  {theme['theme_name']:<35s}  "
-            f"{theme['paper_count']:>4d}    "
-            f"{theme['percentage']:>5.1f}%  "
-            f"[{theme_bar}]"
-        )
-        print(f"     {theme['description']}")
-    print()
-
-    trend        = topic["topic_trend"].replace("_", " ").title()
-    trend_detail = topic["trend_explanation"]
-    print(f"  TOPIC TREND")
-    print(f"{DASH}")
-    print(f"  Trend:    {trend}")
-    print(f"  Detail:   {trend_detail}")
-    print()
-
-    print(f"  INTERPRETATION")
-    print(f"{DASH}")
-    words  = topic["overall_interpretation"].split()
-    line   = "  "
-    for word in words:
-        if len(line) + len(word) + 1 > 72:
-            print(line)
-            line = "  " + word + " "
-        else:
-            line += word + " "
-    if line.strip():
-        print(line)
-    print()
-
-    meta = topic.get("_meta", {})
-    if not meta.get("id_coverage_ok", True):
-        print(f"    ⚠ DATA WARNING: Some publications were not assigned to a theme.")
-    else:
-        print(f"    ✓ All {meta.get('total_publications', '?')} publication(s) assigned to a theme.")
-    print()
-    print(f"{SEP}\n")
-
-
-def print_coauthor_report(coauthor: dict):
-    """Print the Module 3.7 section of the research report."""
-
-    print(f"\n{SEP}")
-    print(f"  MODULE 3.7  Co-author Collaboration Analysis")
-    print(f"{SEP}\n")
-
-    if not coauthor.get("applicable"):
-        print(f"    Not applicable: {coauthor.get('reason', 'N/A')}")
-        print()
-        return
-
-    style     = (coauthor["collaboration_style"] or "N/A").replace("_", " ").title()
-    coll_type = (coauthor["collaboration_type"] or "N/A").replace("_", " ").title()
-    div_score = coauthor["network_diversity_score"]
-    intl_flag = "✓ Detected" if coauthor["international_flag"] else "✗ Not detected"
-
-    print(f"  Unique Co-authors       {coauthor['unique_coauthors']:>5d}")
-    print(f"  Collaborative Papers    {coauthor['total_collaborations']:>5d}")
-    print(f"  Solo Papers             {coauthor['solo_papers']:>5d}")
-    print(f"  Avg Authors / Paper     {coauthor['avg_authors_per_paper']:>8.2f}")
-    print(f"  Max Authors (1 paper)   {coauthor['max_authors_in_one_paper']:>5d}")
-    print(f"  Recurring Collaborators {coauthor['recurring_collaborators']:>5d}    (appeared in 2+ papers)")
-    print()
-    print(f"  Collaboration Style     {style}")
-    print(f"  Network Type            {coll_type}")
-    print(f"  Network Diversity Score {div_score:>5.1f} / 10.0   [{_bar(div_score, 10.0)}]")
-    print(f"  International Collab    {intl_flag}")
-    print()
-
-    top = coauthor.get("top_collaborators", [])
-    if top:
-        print(f"  TOP COLLABORATORS")
-        print(f"{DASH}")
-        max_count = top[0]["count"] if top else 1
-        for i, c in enumerate(top, 1):
-            bar = _bar(c["count"], max_count)
-            print(
-                f"  {i}. {c['name']:<35s}  "
-                f"{c['count']:>2d}x  [{bar}]"
-            )
-            for paper_title in c["papers"]:
-                short = paper_title[:65] + "…" if len(paper_title) > 65 else paper_title
-                print(f"        {short}")
-        print()
-    else:
-        print(f"   ⚠ No co-authors detected.\n")
-
-    print(f"  INTERPRETATION")
-    print(f"{DASH}")
-    words = coauthor["interpretation"].split()
-    line  = "  "
-    for word in words:
-        if len(line) + len(word) + 1 > 72:
-            print(line)
-            line = "  " + word + " "
-        else:
-            line += word + " "
-    if line.strip():
-        print(line)
-    print()
-
-    warnings = coauthor.get("_meta", {}).get("parse_warnings", [])
-    if warnings:
-        print(f"    PARSE WARNINGS ({len(warnings)} total)")
-        print(f"{DASH}")
-        for w in warnings:
-            print(f"    {w}")
-        print()
-
-    print(f"{SEP}\n")
-
-
-# ============================================================
-# MAIN RUNNER (3.6 & 3.7)
-# ============================================================
-
-def run_36_37(candidate: dict) -> dict:
-    """
-    Run Module 3.6 (Topic Variability) and Module 3.7 (Co-author Analysis).
-    
-    Parameters
-    ----------
-    candidate : dict
-        Must include: 'name', 'publications'.
-    
-    Returns
-    -------
-    {
-        "topic_variability":    dict,   # Module 3.6 result
-        "coauthor_analysis":    dict,   # Module 3.7 result
-    }
-    """
-    # FIX: Use 'or' to catch None values even when the key exists
-    name         = candidate.get("name") or "Unknown"
-    publications = candidate.get("publications", [])
-
-    print(f"\n{'─' * 60}")
-    print(f"  RUNNING MODULES 3.6 & 3.7    {name}")
-    print(f"{'─' * 60}")
-    print(f"  Publications available: {len(publications)}")
-    print()
-
-    #  Step 1: Topic Variability (LLM call) 
-    print("Step 3.6: Analysing topic variability...")
-    topic_result = analyse_topic_variability(publications)
-
-    if topic_result.get("applicable") and topic_result.get("themes"):
-        print(
-            f"   Themes found: {len(topic_result['themes'])} | "
-            f"Diversity score: {topic_result['diversity_score']}/10 | "
-            f"Type: {topic_result['focus_type']}"
-        )
-    else:
-        print(f"    {topic_result.get('reason', 'N/A')}")
-
-    #  Step 2: Co-author Analysis (direct, no LLM) 
-    print("Step 3.7: Analysing co-author collaboration...")
-    coauthor_result = analyse_coauthors(publications, name)
-
-    if coauthor_result.get("applicable"):
-        print(
-            f"   Unique co-authors: {coauthor_result['unique_coauthors']} | "
-            f"Diversity: {coauthor_result['network_diversity_score']}/10 | "
-            f"Style: {coauthor_result['collaboration_style']}"
-        )
-    else:
-        print(f"    {coauthor_result.get('reason', 'N/A')}")
-
-    #  Step 3: Print reports 
-    print_topic_variability_report(topic_result)
-    print_coauthor_report(coauthor_result)
-
+def score_topics_and_coauthors(candidate: dict) -> dict:
+    """Run modules 3.6 and 3.7 for one candidate loaded by cv_storage.load_candidate."""
+    publications = candidate["publications"]
     return {
-        "topic_variability": topic_result,
-        "coauthor_analysis": coauthor_result,
+        "topic_variability": analyse_topic_variability(publications),
+        "coauthor_analysis": analyse_coauthors(publications, candidate["name"] or "Unknown"),
     }
 
 
-# ============================================================
-# DATABASE SAVE FUNCTIONS
-# ============================================================
+def save_topic_and_coauthor_scores(candidate_id: int, result: dict) -> None:
+    """Replace the candidate's stored module 3.6 and 3.7 results with this one."""
+    topic, coauthor = result["topic_variability"], result["coauthor_analysis"]
+    topic_meta, coauthor_meta = topic.get("_meta", {}), coauthor["_meta"]
 
-def save_topic_variability_score(candidate_id: int, result: dict) -> bool:
-    """Save Module 3.6 (Topic Variability) analysis results to the database."""
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    try:
-        candidate = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not candidate:
-            print(f"      Candidate {candidate_id} not found.")
-            return False
-
-        applicable            = result.get("applicable", False)
-        reason                = result.get("reason", "")
-        themes                = result.get("themes", [])
-        dominant_theme        = result.get("dominant_theme")
-        diversity_score       = result.get("diversity_score")
-        focus_type            = result.get("focus_type")
-        topic_trend           = result.get("topic_trend")
-        trend_explanation     = result.get("trend_explanation", "")
-        overall_interpretation = result.get("overall_interpretation", "")
-
-        meta = result.get("_meta", {})
-
-        tv_score = TopicVariabilityScore(
+    replace_scores(
+        candidate_id,
+        TopicVariabilityScore(
             candidate_id=candidate_id,
-            applicable=applicable,
-            reason=reason,
-            dominant_theme=dominant_theme,
-            diversity_score=diversity_score,
-            focus_type=focus_type,
-            topic_trend=topic_trend,
-            trend_explanation=trend_explanation,
-            overall_interpretation=overall_interpretation,
-            themes=json.dumps(themes, default=str),
-            total_publications=meta.get("total_publications", 0),
-            themes_identified=meta.get("themes_identified", 0),
-            id_coverage_ok=meta.get("id_coverage_ok", True),
-            missing_pub_ids=json.dumps(meta.get("missing_pub_ids", []), default=str),
-            extra_pub_ids=json.dumps(meta.get("extra_pub_ids", []), default=str),
-            created_at=datetime.utcnow(),
-        )
-
-        session.add(tv_score)
-        session.commit()
-
-        print(f"     Module 3.6 saved")
-        if applicable:
-            print(f"       Diversity: {diversity_score}/10 | Focus: {focus_type}")
-        return True
-
-    except Exception as e:
-        session.rollback()
-        print(f"      Error saving Module 3.6: {e}")
-        return False
-    finally:
-        session.close()
-
-
-def save_coauthor_analysis_score(candidate_id: int, result: dict) -> bool:
-    """Save Module 3.7 (Co-author Analysis) results to the database."""
-    # Import here to delay database engine creation until first use
-    from .db_connect import get_session
-    
-    session = get_session()
-    try:
-        candidate = session.query(Candidate).filter_by(id=candidate_id).first()
-        if not candidate:
-            print(f"      Candidate {candidate_id} not found.")
-            return False
-
-        applicable             = result.get("applicable", False)
-        reason                 = result.get("reason", "")
-        unique_coauthors       = result.get("unique_coauthors", 0)
-        total_collaborations   = result.get("total_collaborations", 0)
-        solo_papers            = result.get("solo_papers", 0)
-        avg_authors_per_paper  = result.get("avg_authors_per_paper", 0.0)
-        max_authors_in_one_paper = result.get("max_authors_in_one_paper", 0)
-        top_collaborators      = result.get("top_collaborators", [])
-        recurring_collaborators = result.get("recurring_collaborators", 0)
-        collaboration_style    = result.get("collaboration_style")
-        network_diversity_score = result.get("network_diversity_score", 0.0)
-        collaboration_type     = result.get("collaboration_type")
-        international_flag     = result.get("international_flag", False)
-        interpretation         = result.get("interpretation", "")
-
-        meta = result.get("_meta", {})
-
-        ca_score = CoauthorAnalysisScore(
+            applicable=topic["applicable"],
+            reason=topic["reason"],
+            dominant_theme=topic["dominant_theme"],
+            diversity_score=topic["diversity_score"],
+            focus_type=topic["focus_type"],
+            topic_trend=topic["topic_trend"],
+            trend_explanation=topic["trend_explanation"],
+            overall_interpretation=topic["overall_interpretation"],
+            themes=json.dumps(topic["themes"]),
+            total_publications=topic_meta.get("total_publications", 0),
+            themes_identified=topic_meta.get("themes_identified", 0),
+            id_coverage_ok=topic_meta.get("id_coverage_ok", True),
+            missing_pub_ids=json.dumps(topic_meta.get("missing_pub_ids", [])),
+            extra_pub_ids=json.dumps(topic_meta.get("extra_pub_ids", [])),
+        ),
+        CoauthorAnalysisScore(
             candidate_id=candidate_id,
-            applicable=applicable,
-            reason=reason,
-            unique_coauthors=unique_coauthors,
-            total_collaborations=total_collaborations,
-            solo_papers=solo_papers,
-            avg_authors_per_paper=avg_authors_per_paper,
-            max_authors_in_one_paper=max_authors_in_one_paper,
-            recurring_collaborators=recurring_collaborators,
-            collaboration_style=collaboration_style,
-            network_diversity_score=network_diversity_score,
-            collaboration_type=collaboration_type,
-            international_flag=international_flag,
-            interpretation=interpretation,
-            top_collaborators=json.dumps(top_collaborators, default=str),
-            all_coauthor_freq=json.dumps(meta.get("all_coauthor_freq", {}), default=str),
-            total_publications=meta.get("total_publications", 0),
-            candidate_name_used=meta.get("candidate_name_used", ""),
-            parse_warnings=json.dumps(meta.get("parse_warnings", []), default=str),
-            created_at=datetime.utcnow(),
-        )
-
-        session.add(ca_score)
-        session.commit()
-
-        print(f"     Module 3.7 saved")
-        if applicable:
-            print(f"       Co-authors: {unique_coauthors} | Diversity: {network_diversity_score}/10")
-        return True
-
-    except Exception as e:
-        session.rollback()
-        print(f"      Error saving Module 3.7: {e}")
-        return False
-    finally:
-        session.close()
-
-
-def save_topic_and_coauthor_scores(candidate_id: int, result: dict) -> bool:
-    """Convenience function to save both Module 3.6 and 3.7 scores."""
-    topic_result = result.get("topic_variability", {})
-    coauthor_result = result.get("coauthor_analysis", {})
-
-    success_36 = save_topic_variability_score(candidate_id, topic_result)
-    success_37 = save_coauthor_analysis_score(candidate_id, coauthor_result)
-
-    return success_36 and success_37
+            applicable=coauthor["applicable"],
+            reason=coauthor["reason"],
+            unique_coauthors=coauthor["unique_coauthors"],
+            total_collaborations=coauthor["total_collaborations"],
+            solo_papers=coauthor["solo_papers"],
+            avg_authors_per_paper=coauthor["avg_authors_per_paper"],
+            max_authors_in_one_paper=coauthor["max_authors_in_one_paper"],
+            recurring_collaborators=coauthor["recurring_collaborators"],
+            collaboration_style=coauthor["collaboration_style"],
+            network_diversity_score=coauthor["network_diversity_score"],
+            collaboration_type=coauthor["collaboration_type"],
+            international_flag=coauthor["international_flag"],
+            interpretation=coauthor["interpretation"],
+            top_collaborators=json.dumps(coauthor["top_collaborators"]),
+            all_coauthor_freq=json.dumps(coauthor_meta.get("all_coauthor_freq", {})),
+            total_publications=coauthor_meta.get("total_publications", 0),
+            candidate_name_used=coauthor_meta.get("candidate_name_used", ""),
+            parse_warnings=json.dumps(coauthor_meta.get("parse_warnings", [])),
+        ),
+    )

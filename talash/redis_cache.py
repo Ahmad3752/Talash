@@ -1,136 +1,71 @@
-"""
-redis_cache.py
-==============
-Simple Redis helper for CV deduplication.
+"""Redis cache that stops the same CV from being scored twice.
 
-How it works:
-  - CV text is hashed (sha256, first 1000 chars) → same function as _cv_fingerprint in runner.py
-  - The hash is stored in Redis as a key with value = the candidate_id string
-  - On upload: check Redis first. Hit → skip processing. Miss → process → store hash.
+Key:   cv_hash:<sha256 of the first 1000 characters of the CV text>
+Value: the candidate_id stored in the database
+TTL:   none by default, or REDIS_CV_TTL_SECONDS
 
-Key format : cv_hash:<hex_digest>
-TTL        : None by default (hashes persist forever — a CV in DB stays cached)
-             Set REDIS_CV_TTL_SECONDS in .env to expire after N seconds if you want.
+A hash is written only after a CV has been fully scored. Redis being down never
+blocks processing: lookups just miss.
 """
 
-import os
-import hashlib
+import logging
+from functools import lru_cache
+
 import redis
-from dotenv import load_dotenv
 
-load_dotenv()
+from .cv_parsing import cv_digest
+from .settings import get_settings
 
-_REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-_TTL       = int(os.getenv("REDIS_CV_TTL_SECONDS", 0))   # 0 = no expiry
+logger = logging.getLogger(__name__)
 
-CV_HASH_PREFIX  = "cv_hash:"
+CV_HASH_PREFIX = "cv_hash:"
 CV_HASH_PATTERN = f"{CV_HASH_PREFIX}*"
 
-_client: redis.Redis | None = None
+_TIMEOUT_SECONDS = 5
+
+# redis.from_url raises ValueError when REDIS_URL is malformed.
+_UNAVAILABLE = (redis.RedisError, ValueError)
 
 
+@lru_cache
 def _get_client() -> redis.Redis:
-    """Lazy singleton Redis client."""
-    global _client
-    if _client is None:
-        _client = redis.from_url(_REDIS_URL, decode_responses=True)
-    return _client
+    return redis.from_url(
+        get_settings().redis_url,
+        decode_responses=True,
+        socket_connect_timeout=_TIMEOUT_SECONDS,
+        socket_timeout=_TIMEOUT_SECONDS,
+    )
 
 
-def _hash_cv(text: str) -> str:
-    """
-    Produce the same fingerprint as runner._cv_fingerprint but as full 64-char hex
-    so we can use it as a Redis key without collision risk.
-    (runner._cv_fingerprint truncates to 12 chars for readability — fine for IDs,
-     but we want the full digest for cache keys.)
-    """
-    sample = text[:1000].strip()
-    return hashlib.sha256(sample.encode("utf-8", errors="replace")).hexdigest()
-
-
-def _key(digest: str) -> str:
-    return f"{CV_HASH_PREFIX}{digest}"
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Public API
-# ──────────────────────────────────────────────────────────────────────────────
-
-def is_cached(cv_text: str) -> bool:
-    """
-    Return True if this CV text has already been processed and is in Redis.
-    Safe to call even if Redis is down — returns False on any connection error
-    so processing continues normally (fail-open).
-    """
-    try:
-        digest = _hash_cv(cv_text)
-        return _get_client().exists(_key(digest)) == 1
-    except Exception as e:
-        print(f"  ⚠️  Redis check failed (fail-open): {e}")
-        return False
+def _key(cv_text: str) -> str:
+    return f"{CV_HASH_PREFIX}{cv_digest(cv_text)}"
 
 
 def get_cached_candidate_id(cv_text: str) -> str | None:
-    """
-    Return the candidate_id string stored for this CV hash, or None if not cached.
-    """
+    """The candidate_id stored for this CV, or None if unknown or Redis is down."""
     try:
-        digest = _hash_cv(cv_text)
-        return _get_client().get(_key(digest))
-    except Exception as e:
-        print(f"  ⚠️  Redis get failed: {e}")
+        return _get_client().get(_key(cv_text))
+    except _UNAVAILABLE as exc:
+        logger.warning("Redis lookup failed, treating the CV as new: %s", exc)
         return None
 
 
 def mark_as_cached(cv_text: str, candidate_id: str) -> None:
-    """
-    Store the CV hash → candidate_id mapping in Redis after successful DB storage.
-    Respects REDIS_CV_TTL_SECONDS if set.
-    """
+    """Remember that this CV has been fully scored."""
+    ttl = get_settings().redis_cv_ttl_seconds
     try:
-        digest = _hash_cv(cv_text)
-        client = _get_client()
-        if _TTL > 0:
-            client.setex(_key(digest), _TTL, candidate_id)
-        else:
-            client.set(_key(digest), candidate_id)
-        print(f"  ✅ Redis: cached hash for candidate_id={candidate_id}")
-    except Exception as e:
-        print(f"  ⚠️  Redis set failed (non-fatal): {e}")
-
-
-def invalidate(cv_text: str) -> None:
-    """
-    Remove a CV hash from Redis (e.g. if you want to force re-processing).
-    """
-    try:
-        digest = _hash_cv(cv_text)
-        _get_client().delete(_key(digest))
-    except Exception as e:
-        print(f"  ⚠️  Redis delete failed: {e}")
+        _get_client().set(_key(cv_text), candidate_id, ex=ttl if ttl > 0 else None)
+    except _UNAVAILABLE as exc:
+        logger.warning("Could not cache the hash for %s: %s", candidate_id, exc)
 
 
 def count_cv_hash_cache(batch_size: int = 500) -> int:
-    """
-    Count only CV deduplication keys in Redis.
-
-    Uses SCAN via scan_iter so this remains safe on Redis instances that also
-    contain unrelated application/session/cache data.
-    """
-    client = _get_client()
-    return sum(
-        1
-        for _ in client.scan_iter(match=CV_HASH_PATTERN, count=batch_size)
-    )
+    """Count only cv_hash:* keys, using SCAN so other data is not blocked."""
+    return sum(1 for _ in _get_client().scan_iter(match=CV_HASH_PATTERN, count=batch_size))
 
 
 def clear_cv_hash_cache(batch_size: int = 500) -> int:
-    """
-    Delete only CV deduplication keys from Redis and return the deleted count.
-
-    This intentionally targets CV_HASH_PATTERN (cv_hash:*) instead of FLUSHDB,
-    so unrelated Redis keys are preserved.
-    """
+    """Delete only cv_hash:* keys, never FLUSHDB. Returns how many were deleted."""
     client = _get_client()
     deleted = 0
     batch: list[str] = []
@@ -148,8 +83,8 @@ def clear_cv_hash_cache(batch_size: int = 500) -> int:
 
 
 def ping() -> bool:
-    """Health-check — returns True if Redis is reachable."""
+    """True if Redis is reachable."""
     try:
-        return _get_client().ping()
-    except Exception:
+        return bool(_get_client().ping())
+    except _UNAVAILABLE:
         return False
