@@ -1,4 +1,3 @@
-
 import { ExternalLink, Award, BookOpen, FileText } from 'lucide-react';
 
 const PublicationCard = ({ pub }) => {
@@ -33,16 +32,24 @@ const PublicationCard = ({ pub }) => {
           </p>
           <div className="flex flex-wrap gap-2 mt-2">
             {pub.wos_indexed && (
-              <span className="text-[10px] font-bold font-mono" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-border)' }} className="px-1 rounded">WOS</span>
+              <span className="text-[10px] font-bold font-mono px-1 rounded" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-border)' }}>WOS</span>
             )}
             {pub.scopus_indexed && (
-              <span className="text-[10px] font-bold font-mono" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-border)' }} className="px-1 rounded">SCOPUS</span>
+              <span className="text-[10px] font-bold font-mono px-1 rounded" style={{ color: 'var(--text-secondary)', backgroundColor: 'var(--bg-border)' }}>SCOPUS</span>
             )}
           </div>
         </div>
-        <button className="p-2 rounded-lg transition-colors" style={{ color: 'var(--text-muted)' }} onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--accent)'; e.currentTarget.style.backgroundColor = 'var(--accent-hover)'; }} onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-muted)'; e.currentTarget.style.backgroundColor = 'transparent'; }}>
-          <ExternalLink className="w-4 h-4" />
-        </button>
+        {pub.doi && (
+          <a
+            href={`https://doi.org/${encodeURI(pub.doi)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open "${pub.title || 'publication'}" in a new tab`}
+            className="p-2 rounded-lg transition-colors text-[var(--text-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-hover)]"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        )}
       </div>
     </div>
   );

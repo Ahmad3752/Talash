@@ -1,11 +1,14 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import AppSidebar from './components/AppSidebar';
 import { ThemeToggle } from './components/ThemeToggle';
 import UploadPage from './pages/UploadPage';
 import CandidatesPage from './pages/CandidatesPage';
-import CandidateDetailPage from './pages/CandidateDetailPage';
 import RankingsPage from './pages/RankingsPage';
+
+// Loaded on demand because it is the only page that needs the chart library.
+const CandidateDetailPage = lazy(() => import('./pages/CandidateDetailPage'));
 
 function App() {
   return (
@@ -24,13 +27,15 @@ function App() {
             <ThemeToggle />
           </div>
           
-          <Routes>
-            <Route path="/" element={<UploadPage />} />
-            <Route path="/candidates" element={<CandidatesPage />} />
-            <Route path="/candidates/:id" element={<CandidateDetailPage />} />
-            <Route path="/rankings" element={<RankingsPage />} />
-            <Route path="*" element={<div className="p-20 text-center">Page Not Found</div>} />
-          </Routes>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route path="/" element={<UploadPage />} />
+              <Route path="/candidates" element={<CandidatesPage />} />
+              <Route path="/candidates/:id" element={<CandidateDetailPage />} />
+              <Route path="/rankings" element={<RankingsPage />} />
+              <Route path="*" element={<div className="p-20 text-center">Page Not Found</div>} />
+            </Routes>
+          </Suspense>
         </main>
         <Toaster 
           position="bottom-right"
