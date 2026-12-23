@@ -1,19 +1,17 @@
 # Version control
-.git/
+.git
 .gitignore
 .github/
 
 # Python
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+**/__pycache__/
+**/*.pyc
+**/*.pyo
 .pytest_cache/
+.ruff_cache/
 .mypy_cache/
 .coverage
 *.egg-info/
-dist/
-build/
 
 # Virtual environments
 .venv/
@@ -22,43 +20,32 @@ env/
 ENV/
 myvenv/
 
-# IDEs
+# IDEs and OS files
 .vscode/
 .idea/
-*.swp
-*.swo
-
-# OS files
 .DS_Store
 Thumbs.db
 
-# Node
-node_modules/
-dist/
-build/
-
 # Environment
-.env
-.env.*
+**/.env
+**/.env.*
 
-# Database
+# Local data
 *.db
 *.sqlite3
+*.log
 postgres_data/
 redis_data/
+Cvs/
 
-# Logs
-*.log
-
-# Documentation/notes
-simplify.md
-frontend_simplify.md
-
-# Large files
-datasets/enriched_final1.json
-
-# Docker
-docker-compose.yaml
-
-# Git
-.git
+# Not used by the running backend
+frontend_talash/
+psycopg2_old/
+tests/
+**/*.ipynb
+*.md
+datasets/enriched_final*.json
+docker-compose.yml
+render.yaml
+requirements-dev.txt
+pyproject.toml
