@@ -40,7 +40,6 @@ Cvs/
 
 # Not used by the running backend
 frontend_talash/
-psycopg2_old/
 tests/
 **/*.ipynb
 *.md

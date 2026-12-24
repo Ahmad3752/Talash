@@ -1,5 +1,4 @@
 * text=auto
 
-# Exploratory notebooks and the ranking lists are not the application code.
-*.ipynb linguist-documentation
+# The ranking lists are not the application code.
 datasets/** linguist-vendored
