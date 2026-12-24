@@ -176,3 +176,8 @@ Render deploy hook (the `RENDER_DEPLOY_HOOK` secret) only if they pass.
 
 `requirements.txt` holds the direct dependencies and `constraints.txt` the exact version of
 everything they bring in. When you change one, update both.
+
+## License
+
+The code is under the [MIT License](LICENSE), © 2026 Ahmad Ali Javed. The QS, Scimago and CORE
+ranking lists belong to their publishers and are not covered by it.
